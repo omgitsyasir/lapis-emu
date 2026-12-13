@@ -105,6 +105,8 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   publish:
+    secrets:
+      LAPIS_SIGNING_KEY: ${{ secrets.LAPIS_SIGNING_KEY }}
     needs: [build-windows, build-linux, version]
     permissions:
       contents: write
