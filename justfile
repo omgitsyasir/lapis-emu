@@ -15,6 +15,26 @@ verify:
     bash lapis-emu-steam/build.sh
     bash lapis-emu-steam/tests/run.sh smoke
 
+# Stage the files of an extension package (windows or linux) in build/package/staging
+[windows]
+stage platform:
+    @& "./packaging/stage.ps1" -Platform {{platform}}
+
+# Stage the files of an extension package (windows or linux) in build/package/staging
+[unix]
+stage platform:
+    bash packaging/stage.sh {{platform}}
+
+# Stage, pack, sign and verify an extension package; needs LAPIS_SIGNING_KEY
+[windows]
+package platform:
+    @& "./packaging/package.ps1" -Platform {{platform}}
+
+# Stage, pack, sign and verify an extension package; needs LAPIS_SIGNING_KEY
+[unix]
+package platform:
+    bash packaging/package.sh {{platform}}
+
 # Print a ready-to-paste Worker handoff prompt from .lapis/plan.json
 prompt-worker:
     @if (-not (Test-Path ".lapis/plan.json")) { Write-Error "Missing .lapis/plan.json"; exit 1 }

@@ -8,11 +8,15 @@ on:
 permissions:
   contents: read
 
+env:
+  # TODO(m2b): pin to v0.1.0-beta.3 once that lapis-core tag exists
+  LAPIS_CORE_REF: dev
+
 jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Build and test (x64, Win32)
         shell: pwsh
         run: ./scripts/verify.ps1 -Target rpc
@@ -20,7 +24,7 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Build and test (x64)
         run: |
           cmake -S shared/lapis-rpc-cpp -B build/rpc-cpp-x64 -DCMAKE_BUILD_TYPE=Release
@@ -50,7 +54,7 @@ jobs:
         run: |
           git config --global core.autocrlf false
           git config --system core.autocrlf false
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Restore dependencies
         uses: actions/cache/restore@v5
         with:
@@ -60,13 +64,23 @@ jobs:
       - name: Build (x64, x86)
         shell: pwsh
         run: ./scripts/verify.ps1 -Target emu
+      - name: Stage the extension package
+        shell: pwsh
+        run: ./packaging/stage.ps1 -Platform windows
+      - name: Upload staging
+        uses: actions/upload-artifact@v7
+        with:
+          name: staging-windows
+          path: build/package/staging/windows
+          if-no-files-found: error
+          retention-days: 7
 
   emu-linux:
     needs: emu-deps
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Restore dependencies
         uses: actions/cache/restore@v5
         with:
@@ -84,3 +98,61 @@ jobs:
         run: bash lapis-emu-steam/build.sh
       - name: Smoke test (x64, x86)
         run: bash lapis-emu-steam/tests/run.sh smoke
+      - name: Stage the extension package
+        run: bash packaging/stage.sh linux
+      - name: Upload staging
+        uses: actions/upload-artifact@v7
+        with:
+          name: staging-linux
+          path: build/package/staging/linux
+          if-no-files-found: error
+          retention-days: 7
+
+  # Packs, signs and verifies both packages with lapis-core's lapis-extpack and a key made here for
+  # this run only. Nothing from this job is uploaded or published.
+  package-check:
+    needs: [emu-windows, emu-linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: src
+      - uses: actions/checkout@v7
+        with:
+          repository: omgitsyasir/lapis-core
+          ref: ${{ env.LAPIS_CORE_REF }}
+          path: lapis-core
+          persist-credentials: false
+      - name: Build lapis-extpack
+        env:
+          RUSTUP_TOOLCHAIN: "1.90"
+        run: |
+          rustup toolchain install 1.90 --profile minimal
+          cargo build --release --locked -p lapis-extpack --manifest-path lapis-core/Cargo.toml
+      - name: Check the manifest templates against the schema
+        run: >
+          pipx run check-jsonschema
+          --schemafile lapis-core/protocol/v1/lapis-extension.schema.json
+          src/lapis-emu-steam/packaging/lapis-extension.*.json
+      - name: Download staging
+        uses: actions/download-artifact@v8
+        with:
+          pattern: staging-*
+          path: staging
+      - name: Pack and verify with an ephemeral key
+        run: |
+          extpack="$PWD/lapis-core/target/release/lapis-extpack"
+          # EPHEMERAL, CI only: never uploaded or published.
+          key="$RUNNER_TEMP/ephemeral.key"
+          "$extpack" keygen --out "$key"
+          echo "::add-mask::$(cat "$key")"
+          export LAPIS_SIGNING_KEY="$(cat "$key")"
+          for p in windows linux; do
+            "$extpack" pack --manifest "src/lapis-emu-steam/packaging/lapis-extension.$p.json" \
+              --platform "$p" --root "staging/staging-$p" --out "$RUNNER_TEMP/dist"
+            "$extpack" verify --zip "$RUNNER_TEMP/dist/lapis-extension-$p.zip" --platform "$p"
+          done
+          rm -f "$key"

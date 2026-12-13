@@ -25,12 +25,30 @@ Achievements are only known, and so only reported, when `steam_settings/achievem
 
 ## Extension package
 
-[lapis-extension.json](lapis-extension.json) describes this as an overlay that swaps the game's Steam library for the
-length of a run and puts [NOTICE.txt](NOTICE.txt) beside it. The sizes and hashes in `files` are zeros until
-packaging fills them in.
+[packaging/lapis-extension.windows.json](packaging/lapis-extension.windows.json) and
+[packaging/lapis-extension.linux.json](packaging/lapis-extension.linux.json) are templates of the `lapis-extension.json`
+manifest: an overlay that swaps the game's Steam library for the length of a run and puts [NOTICE.txt](NOTICE.txt)
+beside it. `lapis-extpack` (lapis-core) fills in `files`, `platforms`, `publisherKey` and `signature` when it packs.
 
-While it is applied, the x64 `libsteam_api.so` replaces whatever `libsteam_api.so` the game ships, so a 32-bit
-native Linux game stops starting. The manifest has no way to pick a build by architecture yet.
+- `lapis-extension-windows.zip` holds `bin/steam_api64.dll` (replaces `steam_api64.dll`), `bin/steam_api.dll`
+  (replaces `steam_api.dll`), `NOTICE.txt`, `LICENSE`, `CREDITS.md` and the filled-in `lapis-extension.json`.
+- `lapis-extension-linux.zip` holds `bin/libsteam_api.so`, `NOTICE.txt`, `LICENSE`, `CREDITS.md` and the manifest.
+
+The overlay schema cannot select a file by architecture, and the 32-bit and 64-bit Linux builds are both named
+`libsteam_api.so`, so the Linux package ships the x64 build only. While it is applied it replaces whatever
+`libsteam_api.so` the game ships, so a 32-bit native Linux game will not start: do not bind it to 32-bit Linux games.
+
+## Packaging and releasing
+
+- `just stage <windows|linux>` lays out the package files under `build/package/staging/<platform>` from the build
+  outputs (it does not build).
+- `just package <windows|linux>` stages, packs, signs and verifies into `build/package/dist`. It needs
+  `LAPIS_SIGNING_KEY` (the seed from `lapis-extpack keygen`) and either `LAPIS_EXTPACK` (path to `lapis-extpack`) or
+  `LAPIS_CORE_DIR` (a lapis-core checkout, default `../lapis-core`, where it is built). Never commit a seed file.
+- CI's `package-check` job packs and verifies both packages with an ephemeral key made for that run.
+- `.github/workflows/release.yml` runs on `v*` tags and calls lapis-core's `extension-release.yml`. The seed is the
+  secret `LAPIS_SIGNING_KEY` of the `release` environment and the public key is the repository variable
+  `LAPIS_PUBLISHER_KEY`. The release has `lapis-extension-windows.zip`, `lapis-extension-linux.zip` and `SHA256SUMS`.
 
 ## Building
 

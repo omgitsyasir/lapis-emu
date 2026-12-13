@@ -1,0 +1,120 @@
+# Builds both platforms on a `v*` tag, then lets lapis-core's reusable extension-release.yml pack, sign and
+# publish the packages. The signing seed is the secret LAPIS_SIGNING_KEY of this repo's `release` environment, which
+# the reusable job runs in and which takes precedence; no secret is passed from here.
+# The release ref must already contain packaging/, so tags made before it cannot be released.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing tag to release
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deps:
+    uses: ./.github/workflows/lapis-emu-deps.yml
+
+  build-windows:
+    needs: deps
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Ensure LF line ending
+        shell: cmd
+        run: |
+          git config --global core.autocrlf false
+          git config --system core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Restore dependencies
+        uses: actions/cache/restore@v5
+        with:
+          key: ${{ needs.deps.outputs.win-key }}
+          path: lapis-emu-steam/build/deps/win/vs2022
+          fail-on-cache-miss: true
+      - name: Build (x64, x86)
+        shell: pwsh
+        run: ./lapis-emu-steam/build.ps1
+      - name: Stage the extension package
+        shell: pwsh
+        run: ./packaging/stage.ps1 -Platform windows
+      - uses: actions/upload-artifact@v7
+        with:
+          name: staging-windows
+          path: build/package/staging/windows
+          if-no-files-found: error
+
+  build-linux:
+    needs: deps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Restore dependencies
+        uses: actions/cache/restore@v5
+        with:
+          key: ${{ needs.deps.outputs.linux-key }}
+          path: lapis-emu-steam/build/deps/linux/gmake
+          fail-on-cache-miss: true
+      - name: Install packages
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -y
+          sudo apt-get install -y build-essential gcc-multilib g++-multilib libglx-dev libgl-dev libx11-dev:i386 \
+            libgl1-mesa-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxcb1-dev libxcb-keysyms1-dev \
+            libxcb-xinput-dev libxcb-xkb-dev
+      - name: Build (x64, x86)
+        run: bash lapis-emu-steam/build.sh
+      - name: Stage the extension package
+        run: bash packaging/stage.sh linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: staging-linux
+          path: build/package/staging/linux
+          if-no-files-found: error
+
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
+            echo "Tag $TAG is not v<semver>" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [build-windows, build-linux, version]
+    permissions:
+      contents: write
+    uses: omgitsyasir/lapis-core/.github/workflows/extension-release.yml@v0.1.0-beta.3
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+      platforms: "windows linux"
+      manifest: lapis-emu-steam/packaging/lapis-extension.{platform}.json
+      artifact: staging-{platform}
+      version: ${{ needs.version.outputs.version }}
+      core-ref: v0.1.0-beta.3
+      # The public key of the release key; the repository variable stays empty until that key exists.
+      publisher-key: ${{ vars.LAPIS_PUBLISHER_KEY }}
