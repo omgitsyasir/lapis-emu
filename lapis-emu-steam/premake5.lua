@@ -701,6 +701,9 @@ project "lapis_rpc"
     filter { "action:vs*" }
         removelinkoptions { "/emittoolversioninfo:no" } -- the librarian does not know it
     filter {}
+    filter { "system:linux" }
+        targetprefix "lib" -- api_regular links it as -llapis_rpc
+    filter {}
 -- End lapis_rpc
 
 
