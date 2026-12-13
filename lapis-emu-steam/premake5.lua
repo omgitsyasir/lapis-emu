@@ -230,6 +230,7 @@ local common_include = {
     'crash_printer',
     'sdk',
     "lapis_bridge", -- LAPIS: bridge public header
+    "../shared/lapis-rpc-cpp/include", -- LAPIS: the IPC client the bridge uses
 }
 
 local x32_deps_include = {
@@ -269,8 +270,8 @@ local common_files = {
     "helpers/common_helpers.cpp", "helpers/common_helpers/**",
     -- helpers/dbg_log
     "helpers/dbg_log.cpp", "helpers/dbg_log/**",
-    -- LAPIS: lapis_bridge/ (header only for now)
-    "lapis_bridge/**.h",
+    -- LAPIS: lapis_bridge/
+    "lapis_bridge/**",
 }
 
 -- libs to link
@@ -680,6 +681,29 @@ workspace "gbe"
     location("build/project/%{_ACTION}/" .. os_iden)
 
 
+-- Project lapis_rpc: LAPIS: shared/lapis-rpc-cpp, linked into the emulator
+---------
+project "lapis_rpc"
+    kind "StaticLib"
+    location "%{wks.location}/%{prj.name}"
+    targetdir(path.join(build_dir, os_iden, _ACTION, "%{cfg.buildcfg}/lapis_rpc/%{cfg.platform}"))
+    pic "On" -- it ends up inside a shared library
+
+    files {
+        "../shared/lapis-rpc-cpp/include/**",
+        "../shared/lapis-rpc-cpp/src/**",
+    }
+    -- src and third_party (its own nlohmann) are private to the library
+    includedirs {
+        "../shared/lapis-rpc-cpp/src",
+        "../shared/lapis-rpc-cpp/third_party",
+    }
+    filter { "action:vs*" }
+        removelinkoptions { "/emittoolversioninfo:no" } -- the librarian does not know it
+    filter {}
+-- End lapis_rpc
+
+
 -- Project api_regular
 ---------
 project "api_regular"
@@ -734,6 +758,10 @@ project "api_regular"
 
     -- libs to link
     ---------
+    -- LAPIS: ahead of the system libraries it needs
+    filter {} -- reset the filter and remove all active keywords
+    links { "lapis_rpc" }
+
     -- Windows libs to link
     filter { "system:windows", }
         links {

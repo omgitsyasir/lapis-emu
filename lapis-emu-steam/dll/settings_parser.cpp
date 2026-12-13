@@ -121,7 +121,7 @@ static void merge_ini(const CSimpleIniA &new_ini, bool overwrite = false) {
     }
 }
 
-
+// custom_broadcasts.txt
 static void load_custom_broadcasts(const std::string &base_path, std::set<IP_PORT> &custom_broadcasts)
 {
     const std::string broadcasts_filepath(base_path + "custom_broadcasts.txt");

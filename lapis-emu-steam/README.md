@@ -9,6 +9,29 @@ Ported from `gbe_fork` commit `9e4b2a5a`, itself a fork of Mr. Goldberg's Steam 
 see [LICENSE](LICENSE) and [CREDITS.md](CREDITS.md). The credits are upstream's, so they also list components
 that are no longer built here.
 
+## Reporting to Lapis
+
+[lapis_bridge](lapis_bridge/lapis_bridge.h) tells `lapis-core` about the run over
+[shared/lapis-rpc-cpp](../shared/lapis-rpc-cpp): who is playing, achievement unlocks and progress, rich presence and
+written saves, and it applies the achievements that `lapis-core` reports back. It is active only when
+`LAPIS_IPC_ENDPOINT` and `LAPIS_IPC_TOKEN` are set, which `lapis-core` does for the games it starts. Without them,
+or while nothing listens there, the library behaves as it would alone.
+
+The bridge only reports the emulator's identity. To choose the player's name and Steam ID, the host writes
+`steam_settings/configs.user.ini` (`[user::general]` `account_name`, `account_steamid`), for example through the
+`extra_files` of an overlay binding.
+
+Achievements are only known, and so only reported, when `steam_settings/achievements.json` defines them.
+
+## Extension package
+
+[lapis-extension.json](lapis-extension.json) describes this as an overlay that swaps the game's Steam library for the
+length of a run and puts [NOTICE.txt](NOTICE.txt) beside it. The sizes and hashes in `files` are zeros until
+packaging fills them in.
+
+While it is applied, the x64 `libsteam_api.so` replaces whatever `libsteam_api.so` the game ships, so a 32-bit
+native Linux game stops starting. The manifest has no way to pick a build by architecture yet.
+
 ## Building
 
 Windows needs Visual Studio 2022 or its Build Tools (x64 and x86 C++ tools) and `git`:
@@ -46,6 +69,4 @@ Outputs:
 - The in-game overlay and everything only it used: its settings, sounds, fonts and `auto_accept_invite.txt`.
   Visuals belong to `lapis-hud`. `configs.overlay.ini` is still read for `[overlay::appearance]` `Icon_Size`.
 - The DOS stub change and the fake code signing certificate.
-- The old `lapis_bridge` IPC transport and its `LAPIS_*` environment overrides. What is left in
-  [lapis_bridge/lapis_bridge.h](lapis_bridge/lapis_bridge.h) is a set of empty hooks, to be implemented on top of
-  `shared/lapis-rpc-cpp`.
+- The old `lapis_bridge` IPC transport and its `LAPIS_*` environment overrides. See below for what replaced it.

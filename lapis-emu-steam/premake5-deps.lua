@@ -313,6 +313,10 @@ local function cmake_build(dep_folder, arch_iden, extra_cmd_defs, c_flags_init, 
         table.insert(all_cxxflags_init, '/MT')
         table.insert(all_cxxflags_init, '/D_MT')
 
+        -- 'cmake --build --parallel' only builds projects side by side, /MP also compiles the files of one
+        table.insert(all_cflags_init, '/MP')
+        table.insert(all_cxxflags_init, '/MP')
+
         local cmake_generator = os.getenv("CMAKE_GENERATOR") or ""
         if cmake_generator == "" and os.host() == 'windows' or cmake_generator:find("Visual Studio") then
             if is_32 then
@@ -764,7 +768,18 @@ if _OPTIONS["build-protobuf"] or _OPTIONS["all-build"] then
     end
 
     if _OPTIONS["32-build"] then
-        cmake_build('protobuf', "32", merge_list(proto_common_defs, wild_zlib_32))
+        local defs_32 = merge_list(proto_common_defs, wild_zlib_32)
+        -- protoc only ever runs on the build host (genproto uses the 64-bit one), so with a
+        -- 64-bit build beside it the 32-bit tree needs no compiler or plugin binaries.
+        -- Later -D options win over the common ones.
+        if _OPTIONS["64-build"] or _OPTIONS["arm-build"] then
+            defs_32 = merge_list(defs_32, {
+                "protobuf_BUILD_PROTOC_BINARIES=OFF",
+                "protobuf_BUILD_LIBPROTOC=OFF",
+                "protobuf_BUILD_LIBUPB=OFF", -- only its generator binaries use it
+            })
+        end
+        cmake_build('protobuf', "32", defs_32)
     end
     if _OPTIONS["64-build"] then
         cmake_build('protobuf', "64", merge_list(proto_common_defs, wild_zlib_64))

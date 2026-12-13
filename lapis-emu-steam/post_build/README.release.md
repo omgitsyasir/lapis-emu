@@ -10,8 +10,8 @@ https://gitlab.com/Mr_Goldberg/goldberg_emulator
 ## How to use:
 1. Replace the `steam_api(64).dll` (Windows) or `libsteam_api.so` (Linux) from the game with the emu.
 2. Use any Tools that generate a `steam_settings` folder. (You can just copy the `steam_settings.EXAMPLE` folder and edit the configs, easier for many people)
-4. Use the command line tool `generate_interfaces` to generate the file `steam_interfaces.txt`,  
-   then move it inside the folder `steam_settings`
+4. If the game uses old Steam interfaces, list them in `steam_settings\steam_interfaces.txt`  
+   (see `steam_settings.EXAMPLE\steam_interfaces.EXAMPLE.txt`)
 5. Move the entire folder `steam_settings` beside the emu .dll/.so.
 6. Copy the the example files `steam_settings.EXAMPLE\configs.xxx.EXAMPLE.ini` and paste them inside your own `steam_settings` folder, then remove the postfix `.EXAMPLE`.  
 7. Make sure to keep the **only** options you need, do **NOT** need to specify everything inside these .ini files
@@ -161,7 +161,7 @@ An example can be found in `steam_settings.EXAMPLE` that works with Killing Floo
 The `items.json` syntax is simple, you **MUST** validate your `.json` file before trying to run your game or you won't have any item in your inventory.  
 Just look for "online json validator" on your web brower to valide your file.
 
-You can use https://steamdb.info/ to list items and attributes they have and put them into your .json, you can also use the command line tool `generate_emu_config`.
+You can use https://steamdb.info/ to list items and attributes they have and put them into your .json.
 
 In `achievements.json`, each achievement can optionally include an `unlock_percentage` field (0.0–100.0) with the global unlock rate for that achievement.  
 You can find achievement unlock percentages on SteamDB by checking a game's global achievement stats page (e.g. `https://steamdb.info/app/<appid>/stats/`).
@@ -171,8 +171,6 @@ Keep in mind that some item are not valid to have in your inventory.
 For example, in PayDay2 all items below `item_id` `50000` will make your game crash.  
 * `items.json` should contain all the item definitions for the game,  
 * `default_items.json` is the quantity of each item that you want a user to have initially in their inventory. By default the user will have no items.
-
-It is recommended to use the command line tool `generate_emu_config` for that matter
 
 ---
 
@@ -221,8 +219,6 @@ The default value is simply a number that represents the default value for the s
 
 The "global" value sets the global (shared) value of a specific stat, used by some games for features like DLC unlocks.
 
-You can use the command line tool `generate_emu_config` to generate a stats config
-
 ---
 
 ## SteamHTTP:
@@ -247,10 +243,7 @@ You can find the example in `steam_settings.EXAMPLE`
 
 ---
 
-## Support for CPY steam_api(64).dll cracks (Windows only):
-See the build in the experimental folder.
-
-**Notes:**  
+## LAN play:  
 You must all be on the same LAN for it to work.
 
 **IMPORTANT:**  
@@ -259,9 +252,6 @@ Do not run more than one steam game with the **same appid** at the same time on 
 ---
 
 ## Controller:
-**Note: at the moment this feature is only enabled in the Windows experimental builds and the linux builds**
----
-
 SteamController/SteamInput support is limited to **XInput** controllers.  
 ---
 If your controller is not XInput, there are many tools (at least for windows) that you can use to make it emulate an XInput one.
@@ -283,8 +273,7 @@ In the action set txt files the format is:
 Actions can be bound to more than one button by separating the buttons with, like this:  
 `ACTION_NAME=A,B`
 
-You can use the command line tool `generate_emu_config` to generate a config file.  
-Or if you want to configure a game yourself, find the `vdf` file for `xbox360` or `xbox one` controller of the game and use the tool `parse_controller_vdf`, you should be able to figure things out.  
+To configure a game yourself, find the `vdf` file for the `xbox360` or `xbox one` controller of the game, it lists the action sets and their bindings.  
 
 For example to get the vdf file for the game Crystar: https://steamdb.info/app/981750/config/  
 If you look at: `steamcontrollerconfigdetails`, you will see something like: `1779660455/controller_type: controller_xbox360`  
@@ -338,16 +327,6 @@ By default the emu will send the old token format for various APIs, like:
 
 You can make the emu generate new ticket data, and additionally the GC token.  
 Modify `configs.main.ini` and set `new_app_ticket=1` and additionally `gc_token=1`
-
----
-
-## Fake Windows dll/exe certificate and antivirus software:
-
-The Windows build is signed with a fake self-signed certificate, this helps in bypassing some basic checks by apps,  
-but it also triggers some antivirus software.  
-
-First of all, **never** install these certificates to your certificate store, they are randomly generated.  
-Second, the project is not a malware, if your antivirus software complains, be sure it's a false-positive.  
 
 ---
 

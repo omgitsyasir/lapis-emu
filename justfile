@@ -11,7 +11,9 @@ verify:
     cmake -S shared/lapis-rpc-cpp -B build/rpc-cpp -DCMAKE_BUILD_TYPE=Release
     cmake --build build/rpc-cpp
     ctest --test-dir build/rpc-cpp --output-on-failure --no-tests=error
+    bash lapis-emu-steam/tests/run.sh bridge
     bash lapis-emu-steam/build.sh
+    bash lapis-emu-steam/tests/run.sh smoke
 
 # Print a ready-to-paste Worker handoff prompt from .lapis/plan.json
 prompt-worker:

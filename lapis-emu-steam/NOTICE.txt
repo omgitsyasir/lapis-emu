@@ -1,0 +1,12 @@
+Lapis Steam Emulator (lapis-emu-steam)
+
+The Steam API library beside this file is not the one the game shipped with. Lapis puts this
+emulator there for the length of a run and restores the original afterwards.
+
+It is a modified copy of gbe_fork (commit 9e4b2a5a), itself a fork of Mr. Goldberg's Steam
+emulator, licensed under the GNU Lesser General Public License version 3. The licence text and
+the credits are the LICENSE and CREDITS.md files of the extension package.
+
+Source: https://github.com/omgitsyasir/lapis-emu (folder lapis-emu-steam)
+
+Not affiliated with or endorsed by Valve.

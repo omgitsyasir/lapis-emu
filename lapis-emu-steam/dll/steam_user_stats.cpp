@@ -451,7 +451,13 @@ void Steam_User_Stats::steam_run_callback()
     send_updated_stats();
     load_achievements_icons();
     send_pending_user_stats_requests();
-    lapis_bridge::apply_inbound([this](const std::string &name) { set_achievement_internal(name.c_str()); });
+    // LAPIS: lapis-core also sends the game's own unlocks back. Applying one again would
+    // report it stored a second time at the next StoreStats.
+    lapis_bridge::apply_inbound([this](const std::string &name) {
+        bool achieved = false;
+        if (GetAchievement(name.c_str(), &achieved) && achieved) return;
+        set_achievement_internal(name.c_str());
+    });
 }
 
 

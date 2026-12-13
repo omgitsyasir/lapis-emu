@@ -1,8 +1,9 @@
 # Builds and caches the third-party dependencies of lapis-emu-steam.
 #
 # The cache key covers premake5-deps.lua and the commits pinned in third-party.lock, so a dependency change produces
-# a new cache entry instead of reusing a stale one. Caches made on `dev` can be restored by other runs, so pushes to
-# `dev` that touch the deps and a weekly scheduled run keep one warm and save the ~20 minute dependency build.
+# a new cache entry instead of reusing a stale one. Caches made on `dev` can be restored by other runs: verify.yml
+# calls this workflow on every push, and a weekly scheduled run keeps the cache on `dev` warm. There is no push trigger
+# here, which would build the dependencies a second time beside verify.yml's call.
 name: lapis-emu deps
 
 on:
@@ -15,12 +16,6 @@ on:
         description: Cache key of lapis-emu-steam/build/deps/linux/gmake
         value: ${{ jobs.deps-linux.outputs.key }}
   workflow_dispatch:
-  push:
-    branches: [dev]
-    paths:
-      - lapis-emu-steam/premake5-deps.lua
-      - lapis-emu-steam/third-party.lock
-      - .github/workflows/lapis-emu-deps.yml
   schedule:
     # weekly, so the cache on dev is not evicted after 7 days without access
     - cron: "17 4 * * 1"
