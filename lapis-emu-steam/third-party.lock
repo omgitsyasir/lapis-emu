@@ -1,0 +1,6 @@
+repo https://github.com/omgitsyasir/gbe_fork.git
+third-party/common/win d431ffceaadf4e279e70bc4adea3ae42be6820ac
+third-party/common/linux 79460394c02dba44e1f92e2d5359d84f0b7aaa54
+third-party/deps/common 9ed52894f85943758c776cc4394be8b921e8d354
+third-party/deps/win 83308a20b093ff955fd8119726eb6d531027b2a6
+third-party/deps/linux 702f658c7b8ed7cd87ea31d9b2676f370d07d065

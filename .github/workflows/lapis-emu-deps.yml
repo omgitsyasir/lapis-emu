@@ -1,0 +1,123 @@
+# Builds and caches the third-party dependencies of lapis-emu-steam.
+#
+# The cache key covers premake5-deps.lua and the commits pinned in third-party.lock, so a dependency change produces
+# a new cache entry instead of reusing a stale one. Caches made on `dev` can be restored by other runs, so pushes to
+# `dev` that touch the deps and a weekly scheduled run keep one warm and save the ~20 minute dependency build.
+name: lapis-emu deps
+
+on:
+  workflow_call:
+    outputs:
+      win-key:
+        description: Cache key of lapis-emu-steam/build/deps/win/vs2022
+        value: ${{ jobs.deps-win.outputs.key }}
+      linux-key:
+        description: Cache key of lapis-emu-steam/build/deps/linux/gmake
+        value: ${{ jobs.deps-linux.outputs.key }}
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - lapis-emu-steam/premake5-deps.lua
+      - lapis-emu-steam/third-party.lock
+      - .github/workflows/lapis-emu-deps.yml
+  schedule:
+    # weekly, so the cache on dev is not evicted after 7 days without access
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  deps-win:
+    name: deps (win)
+    runs-on: windows-2022
+    timeout-minutes: 90
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    env:
+      DEPS_DIR: lapis-emu-steam/build/deps/win/vs2022
+
+    steps:
+      - name: Ensure LF line ending
+        shell: cmd
+        run: |
+          git config --global core.autocrlf false
+          git config --system core.autocrlf false
+
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Compute cache key
+        id: key
+        shell: bash
+        run: echo "key=lapis-emu-deps-win-vs2022-${{ hashFiles('lapis-emu-steam/premake5-deps.lua', 'lapis-emu-steam/third-party.lock') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Look up cache
+        id: cache
+        uses: actions/cache/restore@v5
+        with:
+          key: ${{ steps.key.outputs.key }}
+          path: ${{ env.DEPS_DIR }}
+          # a scheduled run downloads the cache to mark it as used
+          lookup-only: ${{ github.event_name != 'schedule' }}
+
+      - name: Build deps
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./lapis-emu-steam/build.ps1 -DepsOnly
+
+      - name: Save cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          key: ${{ steps.key.outputs.key }}
+          path: ${{ env.DEPS_DIR }}
+
+  deps-linux:
+    name: deps (linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    env:
+      DEPS_DIR: lapis-emu-steam/build/deps/linux/gmake
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Compute cache key
+        id: key
+        run: echo "key=lapis-emu-deps-linux-gmake-${{ hashFiles('lapis-emu-steam/premake5-deps.lua', 'lapis-emu-steam/third-party.lock') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Look up cache
+        id: cache
+        uses: actions/cache/restore@v5
+        with:
+          key: ${{ steps.key.outputs.key }}
+          path: ${{ env.DEPS_DIR }}
+          lookup-only: ${{ github.event_name != 'schedule' }}
+
+      - name: Install packages
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -y
+          sudo apt-get install -y build-essential gcc-multilib g++-multilib libglx-dev libgl-dev libx11-dev:i386 \
+            libgl1-mesa-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxcb1-dev libxcb-keysyms1-dev \
+            libxcb-xinput-dev libxcb-xkb-dev
+
+      - name: Build deps
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          # same as upstream CI: nested build dirs otherwise hit permission errors
+          sudo chmod -R 777 "$GITHUB_WORKSPACE"
+          bash lapis-emu-steam/build.sh --deps-only
+
+      - name: Save cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          key: ${{ steps.key.outputs.key }}
+          path: ${{ env.DEPS_DIR }}

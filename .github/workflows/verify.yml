@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build and test (x64, Win32)
         shell: pwsh
-        run: ./scripts/verify.ps1
+        run: ./scripts/verify.ps1 -Target rpc
 
   linux:
     runs-on: ubuntu-latest
@@ -33,3 +33,50 @@ jobs:
           cmake -S shared/lapis-rpc-cpp -B build/rpc-cpp-x86 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-m32
           cmake --build build/rpc-cpp-x86 --parallel
           ctest --test-dir build/rpc-cpp-x86 --output-on-failure --no-tests=error
+
+  # lapis-emu-steam: the dependencies are built (or found cached) first.
+  emu-deps:
+    uses: ./.github/workflows/lapis-emu-deps.yml
+
+  emu-windows:
+    needs: emu-deps
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Ensure LF line ending
+        shell: cmd
+        run: |
+          git config --global core.autocrlf false
+          git config --system core.autocrlf false
+      - uses: actions/checkout@v6
+      - name: Restore dependencies
+        uses: actions/cache/restore@v5
+        with:
+          key: ${{ needs.emu-deps.outputs.win-key }}
+          path: lapis-emu-steam/build/deps/win/vs2022
+          fail-on-cache-miss: true
+      - name: Build (x64, x86)
+        shell: pwsh
+        run: ./scripts/verify.ps1 -Target emu
+
+  emu-linux:
+    needs: emu-deps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - name: Restore dependencies
+        uses: actions/cache/restore@v5
+        with:
+          key: ${{ needs.emu-deps.outputs.linux-key }}
+          path: lapis-emu-steam/build/deps/linux/gmake
+          fail-on-cache-miss: true
+      - name: Install packages
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -y
+          sudo apt-get install -y build-essential gcc-multilib g++-multilib libglx-dev libgl-dev libx11-dev:i386 \
+            libgl1-mesa-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxcb1-dev libxcb-keysyms1-dev \
+            libxcb-xinput-dev libxcb-xkb-dev
+      - name: Build (x64, x86)
+        run: bash lapis-emu-steam/build.sh

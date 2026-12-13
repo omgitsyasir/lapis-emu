@@ -1,6 +1,6 @@
 set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
 
-# Run all builds and tests (expand as lapis-emu-steam targets land)
+# Run all builds and tests
 [windows]
 verify:
     @& "./scripts/verify.ps1"
@@ -11,6 +11,7 @@ verify:
     cmake -S shared/lapis-rpc-cpp -B build/rpc-cpp -DCMAKE_BUILD_TYPE=Release
     cmake --build build/rpc-cpp
     ctest --test-dir build/rpc-cpp --output-on-failure --no-tests=error
+    bash lapis-emu-steam/build.sh
 
 # Print a ready-to-paste Worker handoff prompt from .lapis/plan.json
 prompt-worker:

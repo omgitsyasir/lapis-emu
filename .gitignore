@@ -27,3 +27,6 @@ Makefile
 .lapis/plan.json
 .lapis/change.json
 .lapis/audit.json
+# lapis-emu-steam fetched sources and generated code
+lapis-emu-steam/third-party/
+lapis-emu-steam/proto_gen/
