@@ -1,0 +1,53 @@
+# Builds and tests every target, for x64 and x86. Runs in Windows PowerShell 5.1 too,
+# so this file stays ASCII.
+$ErrorActionPreference = 'Stop'
+
+$root = Split-Path -Parent $PSScriptRoot
+$source = Join-Path $root 'shared/lapis-rpc-cpp'
+
+Write-Host 'Running lapis-emu verification...'
+if (-not (Test-Path (Join-Path $source 'CMakeLists.txt'))) {
+    Write-Host 'No CMake targets yet - scaffold check OK.'
+    exit 0
+}
+
+# cmake and ctest from PATH, else the ones that come with Visual Studio.
+function Find-Tool([string]$name) {
+    $found = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($found) { return $found.Source }
+
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (Test-Path $vswhere) {
+        $cmake = & $vswhere -latest -products * -find '**\CMake\bin\cmake.exe' |
+            Select-Object -First 1
+        if ($cmake) {
+            $tool = Join-Path (Split-Path -Parent $cmake) "$name.exe"
+            if (Test-Path $tool) { return $tool }
+        }
+    }
+    Write-Host "$name not found: install CMake, or Visual Studio with its C++ CMake tools."
+    exit 1
+}
+
+# A native command that fails does not stop a PowerShell script by itself.
+function Invoke-Step([string]$tool, [string[]]$arguments) {
+    & $tool @arguments
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "FAILED ($LASTEXITCODE): $(Split-Path -Leaf $tool) $($arguments -join ' ')"
+        exit 1
+    }
+}
+
+$cmake = Find-Tool 'cmake'
+$ctest = Find-Tool 'ctest'
+
+foreach ($arch in 'x64', 'Win32') {
+    $build = Join-Path $root "build/rpc-cpp-$arch"
+    Invoke-Step $cmake @('-S', $source, '-B', $build, '-A', $arch)
+    Invoke-Step $cmake @('--build', $build, '--config', 'Release', '--parallel')
+    Invoke-Step $ctest @('--test-dir', $build, '-C', 'Release', '--output-on-failure', '--no-tests=error')
+}
+
+Write-Host 'Verification passed (x64 and Win32).'
+exit 0

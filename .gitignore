@@ -1,1 +1,29 @@
-﻿_upstream/
+﻿# Read-only reference fork
+_upstream/
+
+# Build & IDE outputs
+build/
+bin/
+obj/
+out/
+dist/
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.so
+*.dylib
+*.exe
+.vs/
+.vscode/
+*.sln
+*.vcxproj*
+Makefile
+*.make
+
+# Transient agent workflow state (reset on ship)
+.lapis/plan.json
+.lapis/change.json
+.lapis/audit.json

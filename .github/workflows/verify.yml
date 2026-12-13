@@ -1,0 +1,35 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and test (x64, Win32)
+        shell: pwsh
+        run: ./scripts/verify.ps1
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and test (x64)
+        run: |
+          cmake -S shared/lapis-rpc-cpp -B build/rpc-cpp-x64 -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/rpc-cpp-x64 --parallel
+          ctest --test-dir build/rpc-cpp-x64 --output-on-failure --no-tests=error
+      - name: Build and test (x86)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-multilib
+          cmake -S shared/lapis-rpc-cpp -B build/rpc-cpp-x86 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-m32
+          cmake --build build/rpc-cpp-x86 --parallel
+          ctest --test-dir build/rpc-cpp-x86 --output-on-failure --no-tests=error
