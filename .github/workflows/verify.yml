@@ -9,8 +9,7 @@ permissions:
   contents: read
 
 env:
-  # TODO(m2b): pin to v0.1.0-beta.3 once that lapis-core tag exists
-  LAPIS_CORE_REF: dev
+  LAPIS_CORE_REF: v0.1.0-beta.3
 
 jobs:
   windows:
