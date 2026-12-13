@@ -146,14 +146,16 @@ std::optional<Message> Outbox::take(Clock::time_point now, bool flushing) {
     if (chosen == queue_.end()) {
         return std::nullopt;
     }
-    Message message = std::move(chosen->message);
+    // Built in place: a local Message moved into the result draws a false
+    // -Wfree-nonheap-object from GCC 15 on its destructor.
+    std::optional<Message> out(std::move(chosen->message));
     erase(chosen);
-    if (const auto* presence = std::get_if<RichPresence>(&message)) {
+    if (const auto* presence = std::get_if<RichPresence>(&*out)) {
         if (Platform* known = platform(presence->platform)) {
             known->presence_sent = now;
         }
     }
-    return message;
+    return out;
 }
 
 std::optional<Clock::time_point> Outbox::next_eligible() const {
