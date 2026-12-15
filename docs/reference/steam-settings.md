@@ -59,10 +59,10 @@ inherited and not documented here.
 - **Since:** 0.1.0
 - **Params:** —
 - **Result:** A JSON array (pretty-printed) of `{name, displayName, description, hidden, icon, icongray}`; `hidden` is `"0"` or `"1"`, the icons are `""`.
-- **Errors:** Not written when there are no achievements, or when the text would exceed 256 KiB (the launch then carries a note that achievements will not be reported).
-- **Events:** Unlocks of these achievements are reported as `method achievementUnlocked` ([bridge.md](bridge.md)).
+- **Errors:** Not written when there are no achievements, or when the text would exceed 256 KiB. Without it the emulator still reports unlocks and progress by API name ([bridge.md](bridge.md)); the game just sees no achievements defined.
+- **Events:** Unlocks and progress are reported as `method achievementUnlocked` whether or not they are defined here.
 - **Example:**
   ```
   [{"name":"ACH_FIRST_BLOOD","displayName":"First blood","description":"Win a fight","hidden":"0","icon":"","icongray":""}]
   ```
-- **Notes:** `name` is the achievement's API name. Emulator writes: TODO (P3).
+- **Notes:** `name` is the achievement's API name. Emulator writes: TODO (P3). The launcher's note for an omitted file ("they will not be reported") is out of date since P2-emu-01: TODO (P2-emu-01, lapis-launcher `emulator_files.rs`).

@@ -160,15 +160,27 @@ void play_with_lapis(const Api &api)
     const Json progress = request(server, "achievementUnlocked");
     CHECK(progress.value("current", 0) == 3 && progress.value("max", 0) == 10);
 
+    // Names achievements.json does not define are reported too, once; the game sees no change.
+    CHECK(!api.set_achievement(stats, "ACH_UNDEFINED"));
+    CHECK(request(server, "achievementUnlocked").value("apiName", "") == "ACH_UNDEFINED");
+    CHECK(!api.set_achievement(stats, "ach_undefined"));
+    CHECK(!api.progress(stats, "ACH_UNDEFINED_TOO", 2, 5));
+    const Json undefined = request(server, "achievementUnlocked");  // a repeat would come first
+    CHECK(undefined.value("apiName", "") == "ACH_UNDEFINED_TOO");
+    CHECK(undefined.value("current", 0) == 2 && undefined.value("max", 0) == 5);
+    bool earned = true;
+    CHECK(!api.get_achievement(stats, "ACH_UNDEFINED", &earned));
+
     CHECK(api.set_presence(api.friends(), "status", "In the caves"));
     CHECK(request(server, "richPresence").value("status", "") == "In the caves");
     const auto first = store(api, stats);
     CHECK(std::count(first.begin(), first.end(), "ACH_ONE") == 1);
+    CHECK(std::count(first.begin(), first.end(), "ACH_UNDEFINED") == 0);
     request(server, "saveFlush");
 
     // The engine sends the game's own unlock back, then one made elsewhere. Only
     // the second is news to the game, and it is not sent back.
-    for (const char *name : {"ACH_ONE", "ACH_THREE"}) {
+    for (const char *name : {"ACH_ONE", "ACH_UNDEFINED", "ACH_THREE"}) {
         server.send(Json{{"jsonrpc", "2.0"}, {"method", "achievementUnlocked"}, {"params", {{"apiName", name}}}}.dump());
     }
     std::vector<std::string> unused;
@@ -180,6 +192,7 @@ void play_with_lapis(const Api &api)
     const auto second = store(api, stats);
     CHECK(std::count(second.begin(), second.end(), "ACH_ONE") == 0);
     CHECK(std::count(second.begin(), second.end(), "ACH_THREE") == 1);
+    CHECK(std::count(second.begin(), second.end(), "ACH_UNDEFINED") == 0);
     request(server, "saveFlush");  // an echo would have come first
 
     CHECK(time_of([&] { api.shutdown(); }) < milliseconds(3000));
@@ -202,6 +215,7 @@ void play_without_lapis(const Api &api)
             REQUIRE(api.init());
             void *const stats = api.stats();
             CHECK(api.set_achievement(stats, "ACH_ONE"));
+            CHECK(!api.set_achievement(stats, "ACH_UNDEFINED"));
             CHECK(api.set_presence(api.friends(), "status", "In the caves"));
             CHECK(api.store_stats(stats));
             api.run_callbacks();

@@ -17,11 +17,22 @@ namespace lapis_bridge {
 namespace {
 
 constexpr const char *kPlatform = "steam";
+constexpr std::size_t kMaxNames = 10000;  // the engine's cap on distinct achievement names per run
+constexpr std::size_t kMaxApiName = 256;  // the protocol's bound on an api name, in bytes
+
+// What this run has reported for one achievement.
+struct Seen {
+    bool unlocked = false;
+    bool has_progress = false;
+    uint32_t current = 0;
+    uint32_t max = 0;
+};
 
 struct State {
     std::mutex mutex;
     std::unique_ptr<lapis::rpc::Client> client;  // null unless Lapis started the game
     std::map<std::string, std::string> presence;
+    std::map<std::string, Seen> seen;  // by folded api name, this run
 };
 
 // Never freed: a client must not be destroyed by a static destructor.
@@ -34,16 +45,45 @@ State &state()
 // The achievement apply_inbound is handing to the emulator on this thread.
 thread_local const std::string *applying = nullptr;
 
+char lower(char c) noexcept
+{
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
+
+// An api name with ASCII letters lower-cased, the same rule as same_name.
+std::string folded(const std::string &name)
+{
+    std::string out(name);
+    for (char &c : out) c = lower(c);
+    return out;
+}
+
+// Names the client would refuse anyway.
+bool reportable(const std::string &name) noexcept
+{
+    return !name.empty() && name.size() <= kMaxApiName;
+}
+
 // The emulator finds achievements ignoring case, so it may hand the engine's
 // name back in the spelling of its own definitions.
 bool same_name(const std::string &a, const std::string &b) noexcept
 {
-    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
     if (a.size() != b.size()) return false;
     for (std::size_t i = 0; i < a.size(); ++i) {
         if (lower(a[i]) != lower(b[i])) return false;
     }
     return true;
+}
+
+// The entry for a name, made if needed; null when it is new and the run's cap
+// is reached.
+Seen *track(State &shared, const std::string &api_name)
+{
+    std::string key = folded(api_name);
+    const auto found = shared.seen.find(key);
+    if (found != shared.seen.end()) return &found->second;
+    if (shared.seen.size() >= kMaxNames) return nullptr;
+    return &shared.seen[std::move(key)];
 }
 
 // Runs `use` on the client if there is one. Its calls only queue, so the lock is
@@ -105,6 +145,7 @@ void stop() noexcept
             const std::lock_guard<std::mutex> lock(shared.mutex);
             client = std::move(shared.client);
             shared.presence.clear();
+            shared.seen.clear();
         }
         if (!client) return;
         if (platform::process_is_exiting()) {
@@ -117,15 +158,26 @@ void stop() noexcept
 
 void on_achievement_unlocked(const std::string &api_name) noexcept
 {
-    if (applying && same_name(*applying, api_name)) return;
-    with_client([&](lapis::rpc::Client &client, State &) {
+    if (!reportable(api_name)) return;
+    if (applying && same_name(*applying, api_name)) return;  // an echo: not counted as reported
+    with_client([&](lapis::rpc::Client &client, State &shared) {
+        Seen *seen = track(shared, api_name);
+        if (!seen || seen->unlocked) return;
+        seen->unlocked = true;
         client.achievement_unlocked({kPlatform, api_name, std::nullopt, std::nullopt});
     });
 }
 
 void on_achievement_progress(const std::string &api_name, uint32_t current, uint32_t max) noexcept
 {
-    with_client([&](lapis::rpc::Client &client, State &) {
+    if (!reportable(api_name)) return;
+    with_client([&](lapis::rpc::Client &client, State &shared) {
+        Seen *seen = track(shared, api_name);
+        if (!seen || seen->unlocked) return;
+        if (seen->has_progress && seen->current == current && seen->max == max) return;
+        seen->has_progress = true;
+        seen->current = current;
+        seen->max = max;
         client.achievement_unlocked({kPlatform, api_name, std::nullopt, lapis::rpc::Progress{current, max}});
     });
 }

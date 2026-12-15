@@ -184,6 +184,59 @@ TEST_CASE(inbound_unlocks_are_applied_and_not_echoed)
     lapis_bridge::stop();
 }
 
+TEST_CASE(each_unlock_is_reported_once_a_run)
+{
+    mock::Server server(mock::unique_endpoint());
+    join(server);
+    lapis_bridge::on_achievement_unlocked("ACH_ONE");
+    CHECK(request(server, "achievementUnlocked").value("apiName", "") == "ACH_ONE");
+    lapis_bridge::on_achievement_unlocked("ACH_ONE");
+    lapis_bridge::on_achievement_unlocked("ach_one");
+    lapis_bridge::on_achievement_unlocked("ACH_MARKER");
+    CHECK(request(server, "achievementUnlocked").value("apiName", "") == "ACH_MARKER");  // a repeat would come first
+    lapis_bridge::stop();
+
+    join(server);  // a new run
+    lapis_bridge::on_achievement_unlocked("ACH_ONE");
+    CHECK(request(server, "achievementUnlocked").value("apiName", "") == "ACH_ONE");
+    lapis_bridge::stop();
+}
+
+// Read after each call that sends, so the outbox cannot merge two queued ones.
+TEST_CASE(progress_is_reported_when_it_changes_and_not_after_the_unlock)
+{
+    mock::Server server(mock::unique_endpoint());
+    join(server);
+    lapis_bridge::on_achievement_progress("ACH_TWO", 1, 10);
+    CHECK(request(server, "achievementUnlocked").value("current", 0) == 1);
+    lapis_bridge::on_achievement_progress("ach_two", 1, 10);
+    lapis_bridge::on_achievement_progress("ACH_TWO", 2, 10);
+    const Json changed = request(server, "achievementUnlocked");
+    CHECK(changed.value("apiName", "") == "ACH_TWO");
+    CHECK(changed.value("current", 0) == 2);
+
+    lapis_bridge::on_achievement_unlocked("ACH_TWO");
+    const Json unlock = request(server, "achievementUnlocked");
+    CHECK(unlock.contains("unlockedAt"));
+    CHECK(!unlock.contains("current"));
+    lapis_bridge::on_achievement_progress("ACH_TWO", 3, 10);
+    lapis_bridge::on_achievement_unlocked("ACH_MARKER");
+    CHECK(request(server, "achievementUnlocked").value("apiName", "") == "ACH_MARKER");
+    lapis_bridge::stop();
+}
+
+TEST_CASE(names_the_engine_would_refuse_are_not_remembered)
+{
+    mock::Server server(mock::unique_endpoint());
+    join(server);
+    lapis_bridge::on_achievement_unlocked("");
+    lapis_bridge::on_achievement_unlocked(std::string(300, 'A'));
+    lapis_bridge::on_achievement_progress("", 1, 2);
+    lapis_bridge::on_achievement_unlocked("ACH_MARKER");
+    CHECK(request(server, "achievementUnlocked").value("apiName", "") == "ACH_MARKER");
+    lapis_bridge::stop();
+}
+
 TEST_CASE(stop_sends_what_is_queued)
 {
     mock::Server server(mock::unique_endpoint());

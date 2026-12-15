@@ -18,16 +18,24 @@ namespace lapis_bridge {
 // destructor.
 void start(uint32_t appid, uint64_t steam_id, const char *player_name) noexcept;
 
-// Closes the connection, after trying for up to 750 ms to send what is queued.
-// Called first when the emulated client is destroyed.
+// Closes the connection, after trying for up to 750 ms to send what is queued,
+// and forgets which achievements were reported. Called first when the emulated
+// client is destroyed.
 void stop() noexcept;
 
 // ---- achievements ----
 
-// Sends "achievementUnlocked".
+// A run reports at most 10,000 distinct achievement names (the engine's cap);
+// later new names are dropped.
+
+// Sends "achievementUnlocked" the first time this run a name is unlocked (names
+// compared ignoring case). Called for every name the game unlocks, whether
+// achievements.json defines it or not.
 void on_achievement_unlocked(const std::string &api_name) noexcept;
 
-// Sends "achievementUnlocked" progress (current out of max).
+// Sends "achievementUnlocked" progress (current out of max) when it differs from
+// the last progress sent for the name, and never after the name's unlock was
+// sent this run.
 void on_achievement_progress(const std::string &api_name, uint32_t current, uint32_t max) noexcept;
 
 // ---- rich presence ----

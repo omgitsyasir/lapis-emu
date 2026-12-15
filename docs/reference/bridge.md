@@ -29,7 +29,7 @@ All are free functions in `namespace lapis_bridge`, declared in
 
 - **Since:** 0.1.0
 - **Params:** `void stop()`
-- **Result:** Closes the connection after trying for up to 750 ms to send what is queued, and forgets the presence keys. If the process is already exiting, the client is leaked instead of waited for.
+- **Result:** Closes the connection after trying for up to 750 ms to send what is queued, and forgets the presence keys and which achievements were reported. If the process is already exiting, the client is leaked instead of waited for.
 - **Errors:** —
 - **Events:** Whatever was still queued.
 - **Example:** `lapis_bridge::stop();`
@@ -39,21 +39,21 @@ All are free functions in `namespace lapis_bridge`, declared in
 
 - **Since:** 0.1.0
 - **Params:** `void on_achievement_unlocked(const std::string &api_name)`
-- **Result:** Queues an unlock with the call time.
-- **Errors:** An invalid `api_name` is refused by the client and dropped silently.
+- **Result:** Queues an unlock with the call time, the first time this run the name is unlocked (names compared ignoring case); later calls for the name do nothing.
+- **Errors:** An empty or over-256-byte `api_name` is dropped silently and not remembered; past 10,000 distinct names in a run new names are dropped (the engine would refuse them with `ipc.tooManyAchievements`).
 - **Events:** `achievementUnlocked` (unlock form).
 - **Example:** `lapis_bridge::on_achievement_unlocked("ACH_FIRST_BLOOD");`
-- **Notes:** Called from `Steam_User_Stats::set_achievement_internal` (`dll/steam_user_stats_achievements.cpp:225`). An unlock that `apply_inbound` is applying is not echoed back (the name is compared ignoring case).
+- **Notes:** Called from `Steam_User_Stats::set_achievement_internal` for a defined achievement (`dll/steam_user_stats_achievements.cpp:244`), for a name `steam_settings/achievements.json` does not define (`dll/steam_user_stats_achievements.cpp:224`: the file is missing, was not written by the launcher because it was over 256 KiB, is unparsable, or lacks the name) and with `achievements_bypass` (`dll/steam_user_stats_achievements.cpp:211`). For undefined names the game sees no change: `SetAchievement` still returns false, and nothing is stored or called back. An unlock that `apply_inbound` is applying is not echoed back (the name is compared ignoring case), and such a suppressed echo is not counted as reported. Forgotten by `stop`.
 
 ### bridge `on_achievement_progress`
 
 - **Since:** 0.1.0
 - **Params:** `void on_achievement_progress(const std::string &api_name, uint32_t current, uint32_t max)`
-- **Result:** Queues progress (`current` of `max`); at or above `max` it is an unlock.
+- **Result:** Queues progress (`current` of `max`); at or above `max` it is an unlock. Queued only when `current` and `max` differ from the last progress sent for the name this run and the name's unlock has not been sent this run.
 - **Errors:** `max` of 0 or an invalid name is refused by the client and dropped silently.
 - **Events:** `achievementUnlocked` (progress form).
 - **Example:** `lapis_bridge::on_achievement_progress("ACH_COLLECTOR", 3, 10);`
-- **Notes:** Called from `Steam_User_Stats::IndicateAchievementProgress` (`dll/steam_user_stats_achievements.cpp:567`).
+- **Notes:** Called from `Steam_User_Stats::IndicateAchievementProgress` for a defined achievement (`dll/steam_user_stats_achievements.cpp:591`) and for a name `achievements.json` does not define (`dll/steam_user_stats_achievements.cpp:560`; the game still gets false).
 
 ### bridge `on_presence_set`
 
@@ -148,7 +148,7 @@ are camelCase; empty optional fields are left out.
   {"jsonrpc":"2.0","id":3,"method":"achievementUnlocked","params":{"platform":"steam","apiName":"ACH_FIRST_BLOOD","unlockedAt":"2026-01-02T03:04:05Z"}}
   {"jsonrpc":"2.0","id":4,"method":"achievementUnlocked","params":{"platform":"steam","apiName":"ACH_COLLECTOR","current":3,"max":10}}
   ```
-- **Notes:** Sent by `bridge on_achievement_unlocked` and `on_achievement_progress`.
+- **Notes:** Sent by `bridge on_achievement_unlocked` and `on_achievement_progress`. Sent for any name the game unlocks, defined in `achievements.json` or not.
 
 ### method `richPresence`
 

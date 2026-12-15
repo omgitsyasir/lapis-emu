@@ -196,6 +196,20 @@ Steam_User_Stats::InternalSetResult<bool> Steam_User_Stats::set_achievement_inte
         memset(trig.m_rgchAchievementName, 0, sizeof(trig.m_rgchAchievementName));
         org_name.copy(trig.m_rgchAchievementName, sizeof(trig.m_rgchAchievementName) - 1);
 
+        // LAPIS: achievements_bypass still reports the unlock, in the defined
+        // spelling when there is one, unless it was already earned.
+        std::string report_name = org_name;
+        bool earned = false;
+        try {
+            auto def = defined_achievements_find(org_name);
+            if (defined_achievements.end() != def) {
+                report_name = def->value("name", org_name);
+                auto ach = user_achievements.find(report_name);
+                earned = user_achievements.end() != ach && ach->value("earned", false);
+            }
+        } catch (...) {}
+        if (!earned) lapis_bridge::on_achievement_unlocked(report_name);
+
         result.success = true;
         return result;
     }
@@ -204,7 +218,12 @@ Steam_User_Stats::InternalSetResult<bool> Steam_User_Stats::set_achievement_inte
     try {
         it = defined_achievements_find(org_name);
     } catch(...) { }
-    if (defined_achievements.end() == it) return result;
+    if (defined_achievements.end() == it) {
+        // LAPIS: not in achievements.json (missing, too large to be written, or the
+        // name is not in it): the engine still hears about it; the game sees no change.
+        lapis_bridge::on_achievement_unlocked(org_name);
+        return result;
+    }
 
     result.current_val = true;
     result.internal_name = org_name;
@@ -535,7 +554,12 @@ bool Steam_User_Stats::IndicateAchievementProgress( const char *pchName, uint32 
     try {
         it = defined_achievements_find(ach_name);
     } catch(...) { }
-    if (defined_achievements.end() == it) return false;
+    if (defined_achievements.end() == it) {
+        // LAPIS: not in achievements.json: report the progress anyway; the game
+        // sees no change.
+        lapis_bridge::on_achievement_progress(ach_name, nCurProgress, nMaxProgress);
+        return false;
+    }
 
     // get actual name from achievements.json
     std::string actual_ach_name{};
