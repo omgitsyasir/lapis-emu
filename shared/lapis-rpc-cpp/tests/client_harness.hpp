@@ -30,6 +30,7 @@ inline lapis::rpc::Options quick() {
     options.backoff_max = milliseconds(200);
     options.rate_limit_pause = milliseconds(200);
     options.presence_interval = milliseconds(200);
+    options.stats_interval = milliseconds(200);
     options.stop_flush = milliseconds(200);
     options.stop_wait = milliseconds(3000);
     return options;

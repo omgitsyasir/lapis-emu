@@ -61,9 +61,10 @@ TEST_CASE(without_a_config_every_call_does_nothing) {
     Client client{Config{}};
     CHECK(client.state() == State::Disabled);
     CHECK(!client.start());
-    CHECK(!client.user_identity({"steam", "1", "", ""}));
+    CHECK(!client.user_identity({"steam", "1", "", "", ""}));
     CHECK(!client.achievement_unlocked(unlock("A")));
     CHECK(!client.rich_presence({"steam", "x", {}}));
+    CHECK(!client.stats_updated({"steam", {{"kills", 1}}}));
     CHECK(!client.save_flush("steam"));
     CHECK(!client.suspend_request("steam"));
     Notification notification;
@@ -110,28 +111,35 @@ TEST_CASE(each_call_reaches_the_server) {
     greet(server);
     REQUIRE(connected(client));
 
-    CHECK(client.user_identity({"Steam", "765", "39", "Ada"}));
+    CHECK(client.user_identity({"Steam", "765", "39", "Ada", "70"}));
     CHECK(client.achievement_unlocked(unlock("ACH")));
     CHECK(client.rich_presence({"steam", "Here", {{"level", "3"}}}));
+    CHECK(client.stats_updated({"steam", {{"kills", 42}, {"accuracy", 0.75}}}));
     CHECK(client.save_flush("steam"));
     CHECK(client.suspend_request("steam"));
     CHECK(!client.save_flush("no such platform"));
-    CHECK(!client.user_identity({"steam", "a/b", "", ""}));
+    CHECK(!client.user_identity({"steam", "a/b", "", "", ""}));
+    CHECK(!client.stats_updated({"steam", {{"", 1}}}));
 
     std::set<std::string> methods;
     std::set<std::uint64_t> ids;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 6; ++i) {
         const Json request = next(server);
         REQUIRE(request.is_object());
         CHECK(request["params"]["platform"] == "steam");
+        if (request["method"] == "userIdentity") {
+            CHECK(request["params"]["appId"] == "70");
+        } else if (request["method"] == "statsUpdated") {
+            CHECK(request["params"]["stats"] == (Json{{"kills", 42}, {"accuracy", 0.75}}));
+        }
         methods.insert(request["method"].get<std::string>());
         ids.insert(request["id"].get<std::uint64_t>());
         answer(server, request);
     }
     CHECK((methods == std::set<std::string>{"userIdentity", "achievementUnlocked", "richPresence",
-                                            "saveFlush", "suspendRequest"}));
-    CHECK(ids.size() == 5);
-    CHECK(eventually([&] { return client.diagnostics().sent == 5; }));
+                                            "saveFlush", "suspendRequest", "statsUpdated"}));
+    CHECK(ids.size() == 6);
+    CHECK(eventually([&] { return client.diagnostics().sent == 6; }));
     CHECK(client.diagnostics().dropped == 0);
 }
 

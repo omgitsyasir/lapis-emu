@@ -8,6 +8,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <type_traits>
 
 namespace lapis::rpc {
 
@@ -34,6 +35,9 @@ struct Options {
     std::chrono::milliseconds backoff_max{5000};
     std::chrono::milliseconds rate_limit_pause{500};
     std::chrono::milliseconds presence_interval{1000};
+    // At most one statsUpdated per platform per interval; the rest of a large
+    // update waits its turn.
+    std::chrono::milliseconds stats_interval{1000};
     // How long stop() may spend sending what is still queued.
     std::chrono::milliseconds stop_flush{500};
     // How long stop() waits for the I/O thread before leaving it behind.
@@ -50,6 +54,7 @@ struct UserIdentity {
     std::string user_id;
     std::string account_id;    // empty = omitted
     std::string display_name;  // empty = omitted
+    std::string app_id;        // empty = omitted; sent as appId only when 1..64 of A-Za-z0-9-_.
 };
 
 struct Progress {
@@ -71,6 +76,41 @@ struct RichPresence {
     std::string platform;
     std::string status;
     std::map<std::string, std::string> fields;
+};
+
+// A stat's value: an integer is sent as a JSON integer, a real as a JSON number.
+struct StatValue {
+    enum class Kind { Integer, Real };
+
+    Kind kind = Kind::Integer;
+    std::int64_t integer = 0;
+    double real = 0;
+
+    StatValue() noexcept = default;
+
+    // Any integer type but bool. An unsigned value above INT64_MAX becomes a real.
+    template <class T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool>, int> = 0>
+    StatValue(T value) noexcept {  // NOLINT: implicit on purpose
+        if constexpr (std::is_unsigned_v<T> && sizeof(T) >= sizeof(std::int64_t)) {
+            if (value > static_cast<T>(INT64_MAX)) {
+                kind = Kind::Real;
+                real = static_cast<double>(value);
+                return;
+            }
+        }
+        integer = static_cast<std::int64_t>(value);
+    }
+
+    template <class T, std::enable_if_t<std::is_floating_point_v<T>, int> = 0>
+    StatValue(T value) noexcept  // NOLINT: implicit on purpose
+        : kind(Kind::Real), real(static_cast<double>(value)) {}
+};
+
+// The latest value of each named stat, not a change to the last one. Names are
+// 1..256 bytes and compared as given.
+struct Stats {
+    std::string platform;
+    std::map<std::string, StatValue> values;
 };
 
 // What the engine tells the game. None of these is guaranteed to arrive.

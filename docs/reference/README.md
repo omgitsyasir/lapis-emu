@@ -25,7 +25,7 @@ Every surface is one entry with this template:
 
 Protocols owned by another repo are linked at the pinned lapis-core tag, never copied. The
 authoritative IPC spec is
-[lapis-ipc.md @ v0.1.0-beta.6](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-ipc.md).
+[lapis-ipc.md @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-ipc.md).
 
 ## Entry convention
 
@@ -83,4 +83,5 @@ both and is non-blocking until P2.
 
 - The prepare contract: TODO (P3-core-06).
 - The emulator writing `steam_settings/` itself (today lapis-launcher writes it): TODO (P3).
-- IPC conformance tests against lapis-core's fixtures: TODO (P0-core-01).
+- IPC conformance: `test_fixtures` in lapis-rpc-cpp replays only lapis-core's `hello-ok`, `user-identity-*`,
+  `stats-updated-*` and `method-not-found` fixtures; the others: TODO (P0-core-01).

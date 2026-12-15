@@ -45,6 +45,9 @@ public:
     bool user_identity(const UserIdentity& identity) noexcept;
     bool achievement_unlocked(const Achievement& achievement) noexcept;
     bool rich_presence(const RichPresence& presence) noexcept;
+    // Coalesced per platform: the latest value per name, at most one send per
+    // stats_interval, at most 100 entries a call.
+    bool stats_updated(const Stats& stats) noexcept;
     bool save_flush(std::string_view platform) noexcept;
     // Also false unless currently connected: a suspend is never sent late.
     bool suspend_request(std::string_view platform) noexcept;

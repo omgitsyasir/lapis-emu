@@ -118,6 +118,13 @@ class RealTree(unittest.TestCase):
         self.assertNotIn("LAPIS_SIGNING_KEY", code["env"])
         self.assertIn("docs-check", code["recipe"])
         self.assertIn("lapis-extension.windows.json", code["manifest"])
+        self.assertIn("statsUpdated", code["method"])
+        self.assertIn("on_stat_changed", code["bridge"])
+        self.assertIn("stats_updated", code["client"])
+        self.assertIn("Stats", code["type"])
+        self.assertIn("StatValue", code["type"])
+        self.assertIn("fixtures-check", code["recipe"])
+        self.assertNotIn("Kind", code["type"])
 
 
 if __name__ == "__main__":

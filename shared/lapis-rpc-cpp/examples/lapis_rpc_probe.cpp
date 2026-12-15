@@ -51,11 +51,12 @@ int main(int argc, char** argv) {
         std::printf("disabled: LAPIS_IPC_ENDPOINT and LAPIS_IPC_TOKEN are needed\n");
         return 1;
     }
-    client.user_identity({"steam", "76561198000000000", "39734272", "Probe"});
+    client.user_identity({"steam", "76561198000000000", "39734272", "Probe", "480"});
     client.achievement_unlocked({"steam", "PROBE_UNLOCK", std::nullopt, std::nullopt});
     client.achievement_unlocked({"steam", "PROBE_PROGRESS", std::nullopt, Progress{3, 10}});
     client.rich_presence({"steam", "Probing", {{"level", "1"}}});
     client.save_flush("steam");
+    client.stats_updated({"steam", {{"probe_runs", 1}}});
 
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
     State shown = State::Disabled;

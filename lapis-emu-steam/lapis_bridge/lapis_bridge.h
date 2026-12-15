@@ -13,8 +13,8 @@ namespace lapis_bridge {
 
 // ---- lifetime ----
 
-// Opens the IPC connection and sends "userIdentity". Called when the emulated
-// client is created. Never call this or stop() from DllMain or a static
+// Opens the IPC connection and sends "userIdentity", with appid as appId
+// (left out when 0). Called when the emulated client is created. Never call this or stop() from DllMain or a static
 // destructor.
 void start(uint32_t appid, uint64_t steam_id, const char *player_name) noexcept;
 
@@ -51,6 +51,15 @@ void on_presence_cleared() noexcept;
 // Sends "saveFlush". Called after stats or remote storage files were written or
 // deleted successfully.
 void on_saves_written() noexcept;
+
+// ---- stats ----
+
+// Sends "statsUpdated" with the stat's new value, coalesced by the client.
+// Called when a stored stat's value changes, with the emulator's internal
+// (lower-cased) name. A float goes as its shortest decimal (0.1f as 0.1).
+// Non-finite values and names that are empty or over 256 bytes are not sent.
+void on_stat_changed(const std::string &name, int32_t value) noexcept;
+void on_stat_changed(const std::string &name, float value) noexcept;
 
 // ---- inbound ----
 

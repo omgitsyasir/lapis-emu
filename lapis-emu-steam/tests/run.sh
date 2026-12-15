@@ -20,7 +20,7 @@ for arch in x64 x86; do
     cmake -S "$tests" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="$flags"
 
     if [[ "$mode" == bridge ]]; then
-        cmake --build "$build" --parallel --target test_bridge test_manifest
+        cmake --build "$build" --parallel --target test_bridge test_bridge_stats test_manifest
         ctest --test-dir "$build" --output-on-failure --no-tests=error
     else
         cmake --build "$build" --parallel --target emu_smoke

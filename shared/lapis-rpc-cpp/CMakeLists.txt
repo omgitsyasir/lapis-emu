@@ -24,6 +24,7 @@ add_library(lapis_rpc STATIC
     src/outbox.cpp
     src/sanitize.cpp
     src/session.cpp
+    src/stats_batch.cpp
     src/transport_posix.cpp
     src/transport_windows.cpp)
 add_library(lapis::rpc ALIAS lapis_rpc)
@@ -69,8 +70,13 @@ if(LAPIS_RPC_BUILD_TESTS)
     lapis_rpc_test(test_codec)
     lapis_rpc_test(test_line_buffer)
     lapis_rpc_test(test_outbox)
+    lapis_rpc_test(test_outbox_stats)
     lapis_rpc_test(test_client ${LAPIS_RPC_MOCK_SERVER})
     lapis_rpc_test(test_client_resilience ${LAPIS_RPC_MOCK_SERVER})
+    lapis_rpc_test(test_client_stats ${LAPIS_RPC_MOCK_SERVER})
+    lapis_rpc_test(test_fixtures ${LAPIS_RPC_MOCK_SERVER})
+    target_compile_definitions(test_fixtures PRIVATE
+        "LAPIS_RPC_FIXTURES_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures\"")
 
     add_executable(lapis_rpc_probe examples/lapis_rpc_probe.cpp)
     target_link_libraries(lapis_rpc_probe PRIVATE lapis::rpc)

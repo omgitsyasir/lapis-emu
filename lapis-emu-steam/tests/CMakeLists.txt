@@ -26,11 +26,13 @@ function(lapis_emu_test name)
 endfunction()
 
 lapis_emu_test(test_bridge ${bridge}/lapis_bridge.cpp ${bridge}/lapis_platform.cpp ${mock_server})
+lapis_emu_test(test_bridge_stats ${bridge}/lapis_bridge.cpp ${bridge}/lapis_platform.cpp ${mock_server})
 lapis_emu_test(test_manifest)
 target_compile_definitions(test_manifest PRIVATE "LAPIS_EMU_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/..\"")
 # Not a ctest test: it needs a built library. See run.sh and scripts/verify.ps1.
 lapis_emu_test(emu_smoke ${mock_server})
 
 add_test(NAME test_bridge COMMAND test_bridge)
+add_test(NAME test_bridge_stats COMMAND test_bridge_stats)
 add_test(NAME test_manifest COMMAND test_manifest)
-set_tests_properties(test_bridge test_manifest PROPERTIES TIMEOUT 120)
+set_tests_properties(test_bridge test_bridge_stats test_manifest PROPERTIES TIMEOUT 120)

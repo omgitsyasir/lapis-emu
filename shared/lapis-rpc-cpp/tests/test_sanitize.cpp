@@ -1,4 +1,6 @@
 #include <chrono>
+#include <cmath>
+#include <limits>
 #include <string>
 
 #include "sanitize.hpp"
@@ -93,7 +95,7 @@ TEST_CASE(achievement_times_and_names) {
 }
 
 TEST_CASE(identity_bounds) {
-    UserIdentity identity{"steam", "1", "", std::string(400, 'n')};
+    UserIdentity identity{"steam", "1", "", std::string(400, 'n'), ""};
     CHECK(sanitize(identity));
     CHECK(identity.display_name.size() == 256);
     identity.account_id = "..";
@@ -111,6 +113,62 @@ TEST_CASE(presence_bounds) {
     CHECK(presence.fields.size() == 20);
     CHECK(presence.fields.count("k10") == 1 && presence.fields.count("k30") == 0);
     CHECK(presence.fields.begin()->second.size() == 256);
+}
+
+TEST_CASE(app_id_is_kept_or_left_out) {
+    for (const std::string& good : {std::string("70"), std::string(64, 'a'), std::string("a-b_c.d")}) {
+        UserIdentity identity{"steam", "1", "", "", good};
+        CHECK(sanitize(identity));
+        CHECK(identity.app_id == good);
+    }
+    for (const std::string& bad : {std::string("not an id"), std::string(65, 'a'), std::string("a/b"),
+                                   std::string("\xC3\xA9")}) {
+        UserIdentity identity{"steam", "1", "", "", bad};
+        CHECK(sanitize(identity));  // the identity still goes, without appId
+        CHECK(identity.app_id.empty());
+    }
+    CHECK(valid_app_id("A.Z-0_9"));
+    CHECK(!valid_app_id(""));
+}
+
+TEST_CASE(stats_bounds) {
+    Stats refused{"no platform", {{"kills", 1}}};
+    CHECK(!sanitize(refused));
+
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    Stats stats{"STEAM", {}};
+    stats.values[""] = 1;
+    stats.values[std::string(257, 'a')] = 1;
+    stats.values[std::string(256, 'b')] = 2;
+    stats.values["bad\xFF"] = 3;
+    stats.values[std::string(255, 'c') + "\xFF"] = 4;  // 258 bytes once replaced
+    stats.values["nan"] = nan;
+    stats.values["inf"] = inf;
+    stats.values["-inf"] = -inf;
+    stats.values["kills"] = 42;
+    stats.values["accuracy"] = 0.75;
+    CHECK(sanitize(stats));
+    CHECK(stats.platform == "steam");
+    CHECK(stats.values.size() == 4);
+    CHECK(stats.values.count(std::string(256, 'b')) == 1);
+    CHECK(stats.values.count("bad\xEF\xBF\xBD") == 1);
+    CHECK(stats.values["kills"].kind == StatValue::Kind::Integer);
+    CHECK(stats.values["kills"].integer == 42);
+    CHECK(stats.values["accuracy"].kind == StatValue::Kind::Real);
+    CHECK(stats.values["accuracy"].real == 0.75);
+
+    Stats nothing{"steam", {{"nan", nan}, {"", 1}}};
+    CHECK(!sanitize(nothing));
+}
+
+TEST_CASE(stat_values_keep_their_kind) {
+    CHECK(StatValue(std::int32_t{-5}).kind == StatValue::Kind::Integer);
+    CHECK(StatValue(std::uint64_t{7}).integer == 7);
+    const StatValue huge(std::numeric_limits<std::uint64_t>::max());
+    CHECK(huge.kind == StatValue::Kind::Real);
+    CHECK(StatValue(0.5f).kind == StatValue::Kind::Real);
+    CHECK(StatValue().kind == StatValue::Kind::Integer && StatValue().integer == 0);
 }
 
 TEST_MAIN()

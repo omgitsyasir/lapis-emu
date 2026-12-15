@@ -18,7 +18,7 @@ Both are read by `Config::from_environment()` in
 - **Errors:** Unset or invalid (or `LAPIS_IPC_TOKEN` unset or invalid): the client is `Disabled`, there is no IPC and the game runs unaffected.
 - **Events:** —
 - **Example:** `LAPIS_IPC_ENDPOINT=\\.\pipe\lapis-ipc-1234`
-- **Notes:** Set by lapis-core when it launches the game; see "Finding the engine" in [lapis-ipc.md @ v0.1.0-beta.6](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-ipc.md). A remote pipe is never accepted.
+- **Notes:** Set by lapis-core when it launches the game; see "Finding the engine" in [lapis-ipc.md @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-ipc.md). A remote pipe is never accepted.
 
 ### env `LAPIS_IPC_TOKEN`
 
@@ -50,4 +50,4 @@ Both are read by `Config::from_environment()` in
 - **Errors:** No `Cargo.toml` there: the script exits 1 naming the path it tried. A cargo failure exits 1.
 - **Events:** —
 - **Example:** `LAPIS_CORE_DIR=F:/src/lapis-core just package windows`
-- **Notes:** Only read when `LAPIS_EXTPACK` is unset. Checking out another core rev there is how to package against unreleased lapis-core ([packaging.md](packaging.md)).
+- **Notes:** Only read when `LAPIS_EXTPACK` is unset. Checking out another core rev there is how to package against unreleased lapis-core ([packaging.md](packaging.md)). Also read by `scripts/fixtures_check.py` (`just fixtures-check`, [recipes.md](recipes.md)) to find the lapis-core whose IPC fixtures it compares.

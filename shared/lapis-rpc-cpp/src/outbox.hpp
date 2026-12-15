@@ -9,6 +9,7 @@
 #include <list>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 
 #include "codec.hpp"
@@ -19,17 +20,18 @@ using Clock = std::chrono::steady_clock;
 
 class Outbox {
 public:
-    Outbox(std::size_t max_pending, std::chrono::milliseconds presence_interval);
+    Outbox(std::size_t max_pending, std::chrono::milliseconds presence_interval,
+           std::chrono::milliseconds stats_interval = std::chrono::milliseconds(1000));
 
     // A message from the game.
     void push(Message message);
 
     // The next one to send, if any may be sent at `now`: identity first, then
-    // suspend, then the oldest. `flushing` ignores presence pacing and discards
-    // suspends.
+    // suspend, then the oldest. `flushing` ignores presence and stats pacing and
+    // discards suspends. Stats go in batches of at most 100; the rest stays queued.
     std::optional<Message> take(Clock::time_point now, bool flushing = false);
 
-    // When take() will next have something, if a paced presence is what waits.
+    // When take() will next have something, if paced presence or stats wait.
     std::optional<Clock::time_point> next_eligible() const;
 
     // Puts back a taken message that was not carried out. A newer one with the
@@ -37,7 +39,12 @@ public:
     void requeue(Message message);
 
     // For a new connection: the latest identity and presence of each platform.
+    // Stats are not replayed, and may be sent again (the engine may be newer).
     void replay();
+
+    // The engine does not know the method of `message` (-32601): for stats, its
+    // platform's stats are dropped until the next replay().
+    void unsupported(const Message& message);
 
     // Discards suspends, which are never sent late.
     void disconnected();
@@ -56,6 +63,9 @@ private:
         std::optional<UserIdentity> identity;
         std::optional<RichPresence> presence;
         std::optional<Clock::time_point> presence_sent;
+        std::optional<Clock::time_point> stats_sent;
+        std::set<std::string> stat_names;  // accepted this run
+        bool stats_unsupported = false;
     };
     using Queue = std::list<Entry>;
 
@@ -64,9 +74,12 @@ private:
     Queue::iterator erase(Queue::iterator position);
     void discard_suspends();
     bool paced(const Message& message, Clock::time_point now) const;
+    std::optional<Clock::time_point> eligible_at(const Message& message) const;
+    bool admit(Stats& stats);  // false when nothing of it may be queued
 
     const std::size_t max_pending_;
     const std::chrono::milliseconds presence_interval_;
+    const std::chrono::milliseconds stats_interval_;
     Queue queue_;
     std::map<std::string, Queue::iterator> index_;
     std::map<std::string, Platform> platforms_;

@@ -7,7 +7,7 @@ that is unless `LAPIS_IPC_ENDPOINT` and `LAPIS_IPC_TOKEN` are set and valid
 throw. The platform is always `steam`.
 
 The authoritative spec for params, bounds, errors and limits is
-[lapis-ipc.md @ v0.1.0-beta.6](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-ipc.md);
+[lapis-ipc.md @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-ipc.md);
 this page only says what lapis-emu sends and how.
 
 ## Hooks
@@ -18,10 +18,10 @@ All are free functions in `namespace lapis_bridge`, declared in
 ### bridge `start`
 
 - **Since:** 0.1.0
-- **Params:** `void start(uint32_t appid, uint64_t steam_id, const char *player_name)`. `appid` is unused.
+- **Params:** `void start(uint32_t appid, uint64_t steam_id, const char *player_name)`. `appid` is sent as `appId` in decimal (since 0.2.0); 0 means unknown and is left out.
 - **Result:** Creates the client from the environment; if it is not Disabled, queues the identity and starts the I/O thread. A second call does nothing.
 - **Errors:** None visible: without a valid environment, or if the thread cannot start, the bridge stays off and every other hook does nothing.
-- **Events:** `userIdentity` with `userId` = SteamID64 in decimal, `accountId` = its low 32 bits, `displayName` = the player name (after `hello`).
+- **Events:** `userIdentity` with `userId` = SteamID64 in decimal, `accountId` = its low 32 bits, `displayName` = the player name and `appId` = the app id (after `hello`).
 - **Example:** `lapis_bridge::start(480, 76561198000000000ull, "Ada");`
 - **Notes:** Called from the `Steam_Client` constructor (`dll/steam_client.cpp:74`). Pins the module so it is not unloaded under the I/O thread. Never call from `DllMain` or a static destructor.
 
@@ -93,7 +93,17 @@ All are free functions in `namespace lapis_bridge`, declared in
 - **Errors:** —
 - **Events:** `saveFlush`.
 - **Example:** `lapis_bridge::on_saves_written();`
-- **Notes:** Called after successful writes or deletes in `dll/steam_remote_storage.cpp` (`FileWrite` 93, `FileWriteAsync` 120, `FileDelete` 202, `FileWriteStreamClose` 279) and after `StoreStats` (`dll/steam_user_stats_stats.cpp:477`).
+- **Notes:** Called after successful writes or deletes in `dll/steam_remote_storage.cpp` (`FileWrite` 93, `FileWriteAsync` 120, `FileDelete` 202, `FileWriteStreamClose` 279) and after `StoreStats` (`dll/steam_user_stats_stats.cpp:492`).
+
+### bridge `on_stat_changed`
+
+- **Since:** 0.2.0
+- **Params:** `void on_stat_changed(const std::string &name, int32_t value)` and `void on_stat_changed(const std::string &name, float value)`. `name` is the emulator's internal, lower-cased stat name.
+- **Result:** Queues the stat's new value with the client, which coalesces it (the latest value per name, at most one call a second, at most 100 entries a call). The `int32_t` overload sends a JSON integer; the `float` overload sends a JSON real written as the float's shortest decimal (`0.1f` goes as `0.1`, not `0.10000000149011612`).
+- **Errors:** None visible. A non-finite float, or a name that is empty or over 256 bytes, is not sent.
+- **Events:** `method statsUpdated`.
+- **Example:** `lapis_bridge::on_stat_changed("stat_kills", int32_t{42});`
+- **Notes:** Called in `dll/steam_user_stats_stats.cpp` from `Steam_User_Stats::set_stat_internal` (both the `int32` and the `float` form) after the new value is stored, from `update_avg_rate_stat_internal` when the average changes, and from `clear_stats_internal` for each stat whose value differs from its default, once that default is saved (like the setters, nothing is reported when the write fails). So `SetStat`, `UpdateAvgRateStat`, `ResetAllStats` and a game server's `UpdateUserStats` for the local player all report. Only real changes are sent: `set_stat_internal` returns early for a value equal to the cached one; the first write of a run is sent, since it is the latest value. Names are the emulator's lower-cased ones, because GBE treats `SetStat("Kills")` and `SetStat("kills")` as one stat stored under the lower-case name, and `ResetAllStats` knows only that key; reporting that one spelling keeps a stat one entry in the engine. Not reported: `GetStat` filling its cache from disk or defaults (no value changes), the initial stats received from a game server, other users' stats (`GetUserStat`, `RequestUserStats`), global stats, and the stats a game server holds for other players (`dll/steam_gameserver_stats.cpp`).
 
 ### bridge `apply_inbound`
 
@@ -126,15 +136,15 @@ are camelCase; empty optional fields are left out.
 ### method `userIdentity`
 
 - **Since:** 0.1.0
-- **Params:** `platform`, `userId`, optional `accountId`, `displayName`.
+- **Params:** `platform`, `userId`, optional `accountId`, `displayName`, `appId`.
 - **Result:** `{}`.
 - **Errors:** `-32602` for bad params, `ipc.platformUnknown`; see the spec's Errors section.
 - **Events:** —
 - **Example:**
   ```
-  {"jsonrpc":"2.0","id":2,"method":"userIdentity","params":{"platform":"steam","userId":"76561198000000000","accountId":"39734272","displayName":"Ada"}}
+  {"jsonrpc":"2.0","id":2,"method":"userIdentity","params":{"platform":"steam","userId":"76561198000000000","accountId":"39734272","displayName":"Ada","appId":"480"}}
   ```
-- **Notes:** Sent by `bridge start`; resent after every reconnect.
+- **Notes:** Sent by `bridge start`; resent after every reconnect. `appId` is new in IPC 1.1 and lapis-emu 0.2.0: 1 to 64 of `A-Z a-z 0-9 - _ .`. An invalid one would make the engine refuse the whole call with `-32602`, so the client leaves it out instead and still sends the identity.
 
 ### method `achievementUnlocked`
 
@@ -162,6 +172,19 @@ are camelCase; empty optional fields are left out.
   {"jsonrpc":"2.0","id":5,"method":"richPresence","params":{"platform":"steam","status":"In the caves","fields":{"level":"3"}}}
   ```
 - **Notes:** A full snapshot each time; sent by the `on_presence_*` hooks, at most once a second.
+
+### method `statsUpdated`
+
+- **Since:** 0.2.0
+- **Params:** `platform`, `stats`: an object of stat name (1 to 256 bytes) to JSON number; an integer stays an integer.
+- **Result:** `{}`.
+- **Errors:** `-32602` for bad params (over 100 entries, a bad name, a value that is not a number); `ipc.tooManyStats` past 10000 different names of the game on the platform (nothing of that call is stored); `ipc.rateLimited`; `-32601` from an engine older than IPC 1.1, after which the client sends no more stats on that connection.
+- **Events:** —
+- **Example:**
+  ```
+  {"jsonrpc":"2.0","id":8,"method":"statsUpdated","params":{"platform":"steam","stats":{"stat_kills":42,"stat_accuracy":0.75}}}
+  ```
+- **Notes:** Sent by `bridge on_stat_changed`. The latest values, not a delta: the client merges what waits (the newer value of a name wins), sends at most one call a second per platform and at most 100 entries a call (a larger update goes in several calls, one a second, all at once when stopping), and drops new names past 10000 in a run. A refused batch is not retried; `ipc.rateLimited` sends it again after a pause. Not resent after a reconnect. See `statsUpdated` in [lapis-ipc.md @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-ipc.md).
 
 ### method `saveFlush`
 

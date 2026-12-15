@@ -10,7 +10,7 @@ Monorepo for Lapis game emulator extensions and their shared C++ IPC client.
 
 ## Engineering Guardrails
 - **No built-in overlay:** Do not port `overlay_experimental/` from `_upstream/`. Visuals and toasts belong exclusively in `lapis-hud`.
-- **IPC contract is authoritative:** All wire messages (`hello`, `userIdentity`, `achievementUnlocked`, `richPresence`, `saveFlush`, `suspendRequest`) must conform strictly to `lapis-core/protocol/`. Authenticate with `LAPIS_IPC_TOKEN` on `LAPIS_IPC_ENDPOINT`.
+- **IPC contract is authoritative:** All wire messages (`hello`, `userIdentity`, `achievementUnlocked`, `richPresence`, `saveFlush`, `suspendRequest`, `statsUpdated`) must conform strictly to `lapis-core/protocol/`. Authenticate with `LAPIS_IPC_TOKEN` on `LAPIS_IPC_ENDPOINT`.
 - **Non-blocking & crash-safe:** IPC failures, timeouts, or a missing endpoint must never crash or stall the host game. Degrade gracefully to offline/no-IPC mode.
 - **No host pollution:** Never write outside the game/Lapis-configured save paths or leak `LAPIS_IPC_TOKEN` into logs or diagnostics.
 - **Keep files focused:** Target ~300 lines per source/test file for newly written code (`shared/lapis-rpc-cpp/`, `lapis_bridge/`, packaging).

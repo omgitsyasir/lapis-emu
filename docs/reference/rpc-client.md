@@ -5,7 +5,7 @@
 [types.hpp](../../shared/lapis-rpc-cpp/include/lapis/rpc/types.hpp), in `namespace lapis::rpc`.
 Delivery order, coalescing and threading are described in the library's
 [README](../../shared/lapis-rpc-cpp/README.md); the wire format is
-[lapis-ipc.md @ v0.1.0-beta.6](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-ipc.md).
+[lapis-ipc.md @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-ipc.md).
 
 `explicit Client(Config config = Config::from_environment(), Options options = {})` opens no
 handle and starts no thread; with an invalid `Config` the client is `Disabled` and every call
@@ -62,8 +62,8 @@ destroy a `Client` from `DllMain` or a static destructor.**
 - **Result:** `true` = accepted for delivery (not yet delivered). `false` when disabled, stopped or the input is invalid.
 - **Errors:** Never throws; delivery errors land in `diagnostics().last_error_code`.
 - **Events:** `method userIdentity`.
-- **Example:** `client->user_identity({"steam", "76561198000000000", "39734272", "Ada"});`
-- **Notes:** Identifiers are never changed to fit: an invalid `user_id`/`account_id` gives `false`. Sent first, and again after every reconnect.
+- **Example:** `client->user_identity({"steam", "76561198000000000", "39734272", "Ada", "480"});`
+- **Notes:** Identifiers are never changed to fit: an invalid `user_id`/`account_id` gives `false`. An invalid `app_id` is left out, not refused (the engine would refuse the whole call). Sent first, and again after every reconnect.
 
 ### client `achievement_unlocked`
 
@@ -84,6 +84,16 @@ destroy a `Client` from `DllMain` or a static destructor.**
 - **Events:** `method richPresence`.
 - **Example:** `client->rich_presence({"steam", "In the caves", {{"level", "3"}}});`
 - **Notes:** At most once a second per platform; a snapshot equal to the last one is ignored. Long text is cut at a code point boundary.
+
+### client `stats_updated`
+
+- **Since:** 0.2.0
+- **Params:** `bool stats_updated(const Stats &stats)`
+- **Result:** As `user_identity`. Also `false` when no entry is left after the checks below.
+- **Errors:** Never throws; refusals (`ipc.tooManyStats`, `-32601` from an engine before IPC 1.1) land in `diagnostics()`.
+- **Events:** `method statsUpdated`, possibly several.
+- **Example:** `client->stats_updated({"steam", {{"kills", 42}, {"accuracy", 0.75}}});`
+- **Notes:** Entries whose name is empty or over 256 bytes (names are never cut), and reals that are not finite, are dropped. Coalesced per platform: the latest value per name, at most one call per `stats_interval` and at most 100 entries a call; a larger update goes in several calls. At most 10000 names a run. Not resent after a reconnect. After `-32601` stats for the platform are dropped until the next connection. Known limit: names are cleaned of invalid UTF-8 before merging, so two names that differ only in invalid bytes become one entry and the later value wins.
 
 ### client `save_flush`
 
@@ -143,7 +153,7 @@ case is lowered).
 ### type `Options`
 
 - **Since:** 0.1.0
-- **Params:** `hello_timeout{5000}`, `response_timeout{10000}`, `write_timeout{2000}`, `backoff_min{100}`, `backoff_max{5000}`, `rate_limit_pause{500}`, `presence_interval{1000}`, `stop_flush{500}`, `stop_wait{750}` (all `std::chrono::milliseconds`), `max_pending = 4096`, `max_notifications = 256`.
+- **Params:** `hello_timeout{5000}`, `response_timeout{10000}`, `write_timeout{2000}`, `backoff_min{100}`, `backoff_max{5000}`, `rate_limit_pause{500}`, `presence_interval{1000}`, `stats_interval{1000}` (since 0.2.0), `stop_flush{500}`, `stop_wait{750}` (all `std::chrono::milliseconds`), `max_pending = 4096`, `max_notifications = 256`.
 - **Result:** —
 - **Errors:** —
 - **Events:** —
@@ -153,11 +163,11 @@ case is lowered).
 ### type `UserIdentity`
 
 - **Since:** 0.1.0
-- **Params:** `platform`, `user_id`, `account_id` (empty = omitted), `display_name` (empty = omitted).
+- **Params:** `platform`, `user_id`, `account_id` (empty = omitted), `display_name` (empty = omitted), `app_id` (since 0.2.0; empty = omitted; sent as `appId` only when 1..64 of `A-Z a-z 0-9 - _ .`).
 - **Result:** —
 - **Errors:** —
 - **Events:** —
-- **Example:** `{"steam", "76561198000000000", "39734272", "Ada"}`
+- **Example:** `{"steam", "76561198000000000", "39734272", "Ada", "480"}`
 - **Notes:** —
 
 ### type `Progress`
@@ -189,6 +199,26 @@ case is lowered).
 - **Events:** —
 - **Example:** `{"steam", "In the caves", {{"level", "3"}}}`
 - **Notes:** A full snapshot, not a change to the last one.
+
+### type `StatValue`
+
+- **Since:** 0.2.0
+- **Params:** `enum class Kind { Integer, Real } kind`, `std::int64_t integer`, `double real`. Implicitly made from any integer type but `bool` (an `Integer`; an unsigned value above `INT64_MAX` becomes a `Real`) or any floating-point type (a `Real`).
+- **Result:** —
+- **Errors:** —
+- **Events:** —
+- **Example:** `lapis::rpc::StatValue kills = 42, accuracy = 0.75;`
+- **Notes:** An `Integer` is sent as a JSON integer, a `Real` as a JSON real, even when it is whole (`42.0`).
+
+### type `Stats`
+
+- **Since:** 0.2.0
+- **Params:** `platform`, `std::map<std::string, StatValue> values`.
+- **Result:** —
+- **Errors:** —
+- **Events:** —
+- **Example:** `{"steam", {{"kills", 42}, {"accuracy", 0.75}}}`
+- **Notes:** The latest value of each named stat, not a delta. Names are 1..256 bytes and compared as given.
 
 ### type `Notification`
 

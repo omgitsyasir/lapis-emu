@@ -28,6 +28,9 @@ struct Encoder {
         if (!identity.display_name.empty()) {
             params["displayName"] = identity.display_name;
         }
+        if (!identity.app_id.empty()) {
+            params["appId"] = identity.app_id;
+        }
         return encode(id, "userIdentity", std::move(params));
     }
 
@@ -55,6 +58,18 @@ struct Encoder {
             params["fields"] = presence.fields;
         }
         return encode(id, "richPresence", std::move(params));
+    }
+
+    std::string operator()(const Stats& s) const {
+        Json stats = Json::object();
+        for (const auto& [name, value] : s.values) {
+            if (value.kind == StatValue::Kind::Integer) {
+                stats[name] = value.integer;
+            } else {
+                stats[name] = value.real;
+            }
+        }
+        return encode(id, "statsUpdated", {{"platform", s.platform}, {"stats", std::move(stats)}});
     }
 
     std::string operator()(const SaveFlush& flush) const {

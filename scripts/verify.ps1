@@ -55,7 +55,7 @@ if ($Target -ne 'emu') {
         $build = Join-Path $root "build/emu-tests-$arch"
         Invoke-Step $cmake @('-S', $tests, '-B', $build, '-A', $arch)
         Invoke-Step $cmake @('--build', $build, '--config', 'Release', '--parallel',
-            '--target', 'test_bridge', 'test_manifest')
+            '--target', 'test_bridge', 'test_bridge_stats', 'test_manifest')
         Invoke-Step $ctest @('--test-dir', $build, '-C', 'Release', '--output-on-failure', '--no-tests=error')
     }
 }

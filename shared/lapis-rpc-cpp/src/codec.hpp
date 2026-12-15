@@ -21,7 +21,8 @@ struct Suspend {
 };
 
 // A request other than hello, already sanitized.
-using Message = std::variant<UserIdentity, Suspend, Achievement, RichPresence, SaveFlush>;
+using Message =
+    std::variant<UserIdentity, Suspend, Achievement, RichPresence, SaveFlush, Stats>;
 
 // Both without the newline.
 std::string hello_line(std::uint64_t id, std::string_view token);

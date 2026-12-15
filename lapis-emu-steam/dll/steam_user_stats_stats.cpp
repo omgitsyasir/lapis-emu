@@ -45,7 +45,12 @@ bool Steam_User_Stats::clear_stats_internal()
 
             stats_cache_int[stat_name] = data;
             
-            if (needs_disk_write) local_storage->store_data(Local_Storage::stats_storage_folder, stat_name, (char *)&data, sizeof(data));
+            if (needs_disk_write) {
+                // Reported only once saved, as the setters do.
+                if (local_storage->store_data(Local_Storage::stats_storage_folder, stat_name, (char *)&data, sizeof(data)) == sizeof(data)) {
+                    lapis_bridge::on_stat_changed(stat_name, static_cast<int32_t>(data));
+                }
+            }
         }
         break;
 
@@ -62,7 +67,12 @@ bool Steam_User_Stats::clear_stats_internal()
 
             stats_cache_float[stat_name] = data;
             
-            if (needs_disk_write) local_storage->store_data(Local_Storage::stats_storage_folder, stat_name, (char *)&data, sizeof(data));
+            if (needs_disk_write) {
+                // Reported only once saved, as the setters do.
+                if (local_storage->store_data(Local_Storage::stats_storage_folder, stat_name, (char *)&data, sizeof(data)) == sizeof(data)) {
+                    lapis_bridge::on_stat_changed(stat_name, static_cast<float>(data));
+                }
+            }
         }
         break;
         
@@ -138,6 +148,7 @@ Steam_User_Stats::InternalSetResult<int32> Steam_User_Stats::set_stat_internal( 
 
     if (local_storage->store_data(Local_Storage::stats_storage_folder, stat_name, (char* )&nData, sizeof(nData)) == sizeof(nData)) {
         stats_cache_int[stat_name] = nData;
+        lapis_bridge::on_stat_changed(stat_name, nData);
         result.success = true;
         result.notify_server = !settings->disable_sharing_stats_with_gameserver;
         return result;
@@ -212,6 +223,7 @@ Steam_User_Stats::InternalSetResult<std::pair<StatInfo::Stat_Type, float>> Steam
 
     if (local_storage->store_data(Local_Storage::stats_storage_folder, stat_name, (char* )&fData, sizeof(fData)) == sizeof(fData)) {
         stats_cache_float[stat_name] = fData;
+        lapis_bridge::on_stat_changed(stat_name, fData);
         result.success = true;
         result.notify_server = !settings->disable_sharing_stats_with_gameserver;
         return result;
@@ -263,8 +275,11 @@ Steam_User_Stats::InternalSetResult<std::pair<StatInfo::Stat_Type, float>> Steam
     result.current_val.first = stats_data->second.type;
     result.current_val.second = average;
 
+    const auto before = stats_cache_float.find(stat_name);
+    const bool changed = before == stats_cache_float.end() || before->second != average;
     if (local_storage->store_data(Local_Storage::stats_storage_folder, stat_name, data, sizeof(data)) == sizeof(data)) {
         stats_cache_float[stat_name] = average;
+        if (changed) lapis_bridge::on_stat_changed(stat_name, average);
         result.success = true;
         result.notify_server = !settings->disable_sharing_stats_with_gameserver;
         return result;

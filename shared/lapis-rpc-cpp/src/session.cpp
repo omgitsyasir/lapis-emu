@@ -295,6 +295,9 @@ Next Session::refused(const Inbound& inbound) {
         pause_until_ = Clock::now() + options_.rate_limit_pause;
     } else {
         ++shared_.rejected;
+        if (code == "-32601") {
+            shared_.outbox.unsupported(in_flight_->message);
+        }
     }
     in_flight_.reset();
     return Next::Stay;

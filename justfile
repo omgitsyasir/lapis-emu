@@ -25,6 +25,16 @@ docs-check:
 docs-check:
     python3 scripts/docs_check.py
 
+# Check the vendored IPC fixtures against lapis-core (LAPIS_CORE_DIR, default ../lapis-core)
+[windows]
+fixtures-check *args:
+    @python scripts/fixtures_check.py {{args}}; exit $LASTEXITCODE
+
+# Check the vendored IPC fixtures against lapis-core (LAPIS_CORE_DIR, default ../lapis-core)
+[unix]
+fixtures-check *args:
+    python3 scripts/fixtures_check.py {{args}}
+
 # Stage the files of an extension package (windows or linux) in build/package/staging
 [windows]
 stage platform:

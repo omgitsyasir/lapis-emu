@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "stats_batch.hpp"
+
 namespace lapis::rpc::detail {
 namespace {
 
@@ -16,6 +18,7 @@ struct Key {
     }
     std::string operator()(const RichPresence& m) const { return "presence:" + m.platform; }
     std::string operator()(const SaveFlush& m) const { return "saveFlush:" + m.platform; }
+    std::string operator()(const Stats& m) const { return "stats:" + m.platform; }
 };
 
 std::string key_of(const Message& message) {
@@ -32,6 +35,12 @@ bool is_progress(const Achievement& a) {
 
 // What one entry holds after `newer` arrives for the key of `older`.
 Message merge(Message older, Message newer) {
+    if (auto* waiting = std::get_if<Stats>(&older)) {
+        if (auto* arrived = std::get_if<Stats>(&newer)) {
+            merge_stats(*waiting, std::move(*arrived));
+            return older;
+        }
+    }
     auto* before = std::get_if<Achievement>(&older);
     auto* after = std::get_if<Achievement>(&newer);
     if (before != nullptr && after != nullptr && !is_progress(*before)) {
@@ -47,9 +56,11 @@ Message merge(Message older, Message newer) {
 
 }  // namespace
 
-Outbox::Outbox(std::size_t max_pending, std::chrono::milliseconds presence_interval)
+Outbox::Outbox(std::size_t max_pending, std::chrono::milliseconds presence_interval,
+               std::chrono::milliseconds stats_interval)
     : max_pending_(std::max<std::size_t>(max_pending, 1)),
-      presence_interval_(presence_interval) {}
+      presence_interval_(presence_interval),
+      stats_interval_(stats_interval) {}
 
 Outbox::Platform* Outbox::platform(const std::string& name) {
     const auto found = platforms_.find(name);
@@ -105,6 +116,10 @@ void Outbox::push(Message message) {
             }
             known->presence = *presence;
         }
+    } else if (auto* stats = std::get_if<Stats>(&message)) {
+        if (!admit(*stats)) {
+            return;
+        }
     }
     std::string key = key_of(message);
     const auto pending = index_.find(key);
@@ -116,14 +131,46 @@ void Outbox::push(Message message) {
     }
 }
 
-bool Outbox::paced(const Message& message, Clock::time_point now) const {
-    const auto* presence = std::get_if<RichPresence>(&message);
-    if (presence == nullptr) {
+// Past a run's cap of distinct names, values of new names are dropped.
+bool Outbox::admit(Stats& stats) {
+    Platform* known = platform(stats.platform);
+    if (known == nullptr || known->stats_unsupported) {
+        ++dropped_;
         return false;
     }
-    const auto known = platforms_.find(presence->platform);
-    return known != platforms_.end() && known->second.presence_sent &&
-           now - *known->second.presence_sent < presence_interval_;
+    for (auto entry = stats.values.begin(); entry != stats.values.end();) {
+        if (known->stat_names.count(entry->first) == 0) {
+            if (known->stat_names.size() >= kMaxStatNamesPerRun) {
+                ++dropped_;
+                entry = stats.values.erase(entry);
+                continue;
+            }
+            known->stat_names.insert(entry->first);
+        }
+        ++entry;
+    }
+    return !stats.values.empty();
+}
+
+// When a paced message may next go, or nothing if it is not paced.
+std::optional<Clock::time_point> Outbox::eligible_at(const Message& message) const {
+    if (const auto* presence = std::get_if<RichPresence>(&message)) {
+        const auto known = platforms_.find(presence->platform);
+        if (known != platforms_.end() && known->second.presence_sent) {
+            return *known->second.presence_sent + presence_interval_;
+        }
+    } else if (const auto* stats = std::get_if<Stats>(&message)) {
+        const auto known = platforms_.find(stats->platform);
+        if (known != platforms_.end() && known->second.stats_sent) {
+            return *known->second.stats_sent + stats_interval_;
+        }
+    }
+    return std::nullopt;
+}
+
+bool Outbox::paced(const Message& message, Clock::time_point now) const {
+    const auto at = eligible_at(message);
+    return at && now < *at;
 }
 
 std::optional<Message> Outbox::take(Clock::time_point now, bool flushing) {
@@ -148,7 +195,19 @@ std::optional<Message> Outbox::take(Clock::time_point now, bool flushing) {
     }
     // Built in place: a local Message moved into the result draws a false
     // -Wfree-nonheap-object from GCC 15 on its destructor.
-    std::optional<Message> out(std::move(chosen->message));
+    std::optional<Message> out;
+    if (auto* held = std::get_if<Stats>(&chosen->message)) {
+        // A large update goes in several calls; the rest keeps its place.
+        out.emplace(std::in_place_type<Stats>, take_batch(*held));
+        if (held->values.empty()) {
+            erase(chosen);
+        }
+        if (Platform* known = platform(std::get<Stats>(*out).platform)) {
+            known->stats_sent = now;
+        }
+        return out;
+    }
+    out.emplace(std::move(chosen->message));
     erase(chosen);
     if (const auto* presence = std::get_if<RichPresence>(&*out)) {
         if (Platform* known = platform(presence->platform)) {
@@ -161,16 +220,8 @@ std::optional<Message> Outbox::take(Clock::time_point now, bool flushing) {
 std::optional<Clock::time_point> Outbox::next_eligible() const {
     std::optional<Clock::time_point> next;
     for (const Entry& entry : queue_) {
-        const auto* presence = std::get_if<RichPresence>(&entry.message);
-        if (presence == nullptr) {
-            continue;
-        }
-        const auto known = platforms_.find(presence->platform);
-        if (known == platforms_.end() || !known->second.presence_sent) {
-            continue;
-        }
-        const auto at = *known->second.presence_sent + presence_interval_;
-        if (!next || at < *next) {
+        const auto at = eligible_at(entry.message);
+        if (at && (!next || *at < *next)) {
             next = at;
         }
     }
@@ -194,13 +245,29 @@ void Outbox::requeue(Message message) {
 }
 
 void Outbox::replay() {
-    for (const auto& [name, known] : platforms_) {
+    for (auto& [name, known] : platforms_) {
+        known.stats_unsupported = false;
         if (known.identity && index_.count("identity:" + name) == 0) {
             insert(queue_.end(), "identity:" + name, *known.identity);
         }
         if (known.presence && index_.count("presence:" + name) == 0) {
             insert(queue_.end(), "presence:" + name, *known.presence);
         }
+    }
+}
+
+void Outbox::unsupported(const Message& message) {
+    const auto* stats = std::get_if<Stats>(&message);
+    if (stats == nullptr) {
+        return;
+    }
+    if (Platform* known = platform(stats->platform)) {
+        known->stats_unsupported = true;
+    }
+    const auto pending = index_.find("stats:" + stats->platform);
+    if (pending != index_.end()) {
+        erase(pending->second);
+        ++dropped_;
     }
 }
 

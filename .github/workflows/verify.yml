@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  LAPIS_CORE_REF: v0.1.0-beta.6
+  LAPIS_CORE_REF: v0.1.0-beta.7
 
 jobs:
   windows:
@@ -48,6 +48,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Test the docs checker
         run: python3 scripts/docs_check.py --self-test
+      - name: Test the fixtures checker
+        run: python3 scripts/fixtures_check.py --self-test
       - name: Check docs/reference
         run: python3 scripts/docs_check.py
 
@@ -137,6 +139,10 @@ jobs:
           ref: ${{ env.LAPIS_CORE_REF }}
           path: lapis-core
           persist-credentials: false
+      - name: Check the vendored IPC fixtures
+        env:
+          LAPIS_CORE_DIR: ${{ github.workspace }}/lapis-core
+        run: python3 src/scripts/fixtures_check.py --require
       - name: Build lapis-extpack
         env:
           RUSTUP_TOOLCHAIN: "1.90"

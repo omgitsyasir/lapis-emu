@@ -43,6 +43,16 @@ marked `[windows]`/`[unix]` have a variant per OS.
 - **Example:** `just docs-check`
 - **Notes:** Uses `python` on Windows, `python3` on Unix; stdlib only. `python scripts/docs_check.py --self-test` tests the checker. Non-blocking in CI until P2.
 
+### recipe `fixtures-check`
+
+- **Since:** 0.2.0
+- **Params:** `*args`, passed to `scripts/fixtures_check.py`: `--core DIR` (the lapis-core checkout; else `LAPIS_CORE_DIR`, else `../lapis-core`), `--ref REF` (read lapis-core at that rev with `git show`, never checking anything out), `--require` (fail instead of skipping when there is no lapis-core), `--update` (copy the vendored files from lapis-core first), `--self-test` (the checker's own tests).
+- **Result:** Compares the IPC fixtures vendored in `shared/lapis-rpc-cpp/tests/fixtures/` with lapis-core's `protocol/v1/fixtures/` (CRLF and LF alike): prints `fixtures-check: OK (<n> files, <source>)` and exits 0, or `fixtures-check: skipped (no lapis-core at <path>)` and exits 0.
+- **Errors:** Exits 1 with one line per problem: a vendored file that differs or is gone upstream, a lapis-core `user-identity-*` or `stats-updated-*` fixture that is not vendored, a `SOURCE.txt` tag that differs from `LAPIS_CORE_REF` in `verify.yml`; or no lapis-core with `--require`.
+- **Events:** —
+- **Example:** `just fixtures-check --ref v0.1.0-beta.7`
+- **Notes:** Standard-library Python. CI runs it with `--require` in the `package-check` job against the pinned tag, and its self-test in the `docs` job. The fixtures are replayed by the `test_fixtures` test of lapis-rpc-cpp.
+
 ### recipe `prompt-worker`
 
 - **Since:** 0.1.0

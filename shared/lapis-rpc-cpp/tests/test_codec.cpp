@@ -24,8 +24,8 @@ const std::string kToken = "0123456789abcdef0123456789abcdef0123456789abcdef0123
 TEST_CASE(requests_match_the_protocol_examples) {
     CHECK(same(hello_line(1, kToken),
                R"({"jsonrpc":"2.0","id":1,"method":"hello","params":{"token":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","protocolVersion":1}})"));
-    CHECK(same(request_line(2, UserIdentity{"steam", "76561198000000000", "39734272", "Ada"}),
-               R"({"jsonrpc":"2.0","id":2,"method":"userIdentity","params":{"platform":"steam","userId":"76561198000000000","accountId":"39734272","displayName":"Ada"}})"));
+    CHECK(same(request_line(2, UserIdentity{"steam", "76561198000000000", "39734272", "Ada", "70"}),
+               R"({"jsonrpc":"2.0","id":2,"method":"userIdentity","params":{"platform":"steam","userId":"76561198000000000","accountId":"39734272","displayName":"Ada","appId":"70"}})"));
     const std::chrono::system_clock::time_point at{std::chrono::seconds(1767323045)};
     CHECK(same(request_line(3, Achievement{"steam", "ACH_FIRST_BLOOD", at, std::nullopt}),
                R"({"jsonrpc":"2.0","id":3,"method":"achievementUnlocked","params":{"platform":"steam","apiName":"ACH_FIRST_BLOOD","unlockedAt":"2026-01-02T03:04:05Z"}})"));
@@ -37,11 +37,23 @@ TEST_CASE(requests_match_the_protocol_examples) {
                R"({"jsonrpc":"2.0","id":6,"method":"saveFlush","params":{"platform":"steam"}})"));
     CHECK(same(request_line(7, Suspend{"steam"}),
                R"({"jsonrpc":"2.0","id":7,"method":"suspendRequest","params":{"platform":"steam"}})"));
+    const std::string stats = request_line(8, Stats{"steam", {{"kills", 42}, {"accuracy", 0.75}}});
+    CHECK(same(stats,
+               R"({"jsonrpc":"2.0","id":8,"method":"statsUpdated","params":{"platform":"steam","stats":{"kills":42,"accuracy":0.75}}})"));
+    const Json values = Json::parse(stats)["params"]["stats"];
+    CHECK(values["kills"].is_number_integer());
+    CHECK(values["accuracy"].is_number_float());
+
+    // A real stays a real, even when it is whole.
+    const Json whole = Json::parse(request_line(9, Stats{"steam", {{"kills", 42.0}}}));
+    CHECK(whole["params"]["stats"]["kills"].is_number_float());
+    CHECK(whole["params"]["stats"]["kills"] == 42.0);
 }
 
 TEST_CASE(absent_values_are_left_out) {
-    const Json identity = Json::parse(request_line(1, UserIdentity{"steam", "1", "", ""}));
+    const Json identity = Json::parse(request_line(1, UserIdentity{"steam", "1", "", "", ""}));
     CHECK(identity["params"].size() == 2);
+    CHECK(!identity["params"].contains("appId"));
     const Json presence = Json::parse(request_line(2, RichPresence{"steam", "", {}}));
     CHECK(presence["params"].size() == 1);
 }

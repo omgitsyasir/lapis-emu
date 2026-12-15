@@ -19,7 +19,7 @@ struct Shared {
     Shared(Config engine, const Options& limits)
         : config(std::move(engine)),
           options(limits),
-          outbox(limits.max_pending, limits.presence_interval) {}
+          outbox(limits.max_pending, limits.presence_interval, limits.stats_interval) {}
 
     const Config config;
     const Options options;

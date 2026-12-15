@@ -164,6 +164,18 @@ bool Client::rich_presence(const RichPresence& presence) noexcept {
     }
 }
 
+bool Client::stats_updated(const Stats& stats) noexcept {
+    if (!shared_) {
+        return false;
+    }
+    try {
+        Stats message = stats;
+        return detail::sanitize(message) && submit(*shared_, std::move(message));
+    } catch (...) {
+        return false;
+    }
+}
+
 bool Client::save_flush(std::string_view platform) noexcept {
     if (!shared_) {
         return false;

@@ -40,6 +40,9 @@ struct Api {
     unsigned (*get_achievement)(void *, const char *, bool *);
     unsigned (*progress)(void *, const char *, std::uint32_t, std::uint32_t);
     unsigned (*store_stats)(void *);
+    unsigned (*set_stat_int)(void *, const char *, std::int32_t);
+    unsigned (*set_stat_float)(void *, const char *, float);
+    unsigned (*reset_stats)(void *, bool);
     // Manual dispatch, which lets the test see the callbacks a game would get.
     std::int32_t (*pipe)();
     void (*dispatch_init)();
@@ -74,6 +77,9 @@ Api resolve_api(void *library)
     resolve(library, "SteamAPI_ISteamUserStats_GetAchievement", api.get_achievement);
     resolve(library, "SteamAPI_ISteamUserStats_IndicateAchievementProgress", api.progress);
     resolve(library, "SteamAPI_ISteamUserStats_StoreStats", api.store_stats);
+    resolve(library, "SteamAPI_ISteamUserStats_SetStatInt32", api.set_stat_int);
+    resolve(library, "SteamAPI_ISteamUserStats_SetStatFloat", api.set_stat_float);
+    resolve(library, "SteamAPI_ISteamUserStats_ResetAllStats", api.reset_stats);
     resolve(library, "SteamAPI_GetHSteamPipe", api.pipe);
     resolve(library, "SteamAPI_ManualDispatch_Init", api.dispatch_init);
     resolve(library, "SteamAPI_ManualDispatch_RunFrame", api.run_frame);
@@ -100,6 +106,8 @@ fs::path set_up(const fs::path &library, const fs::path &work)
     write(settings / "steam_appid.txt", "480\n");
     write(settings / "achievements.json",
           R"([{"name":"ACH_ONE"},{"name":"ACH_TWO"},{"name":"ACH_THREE"}])");
+    write(settings / "stats.json",
+          R"([{"name":"STAT_KILLS","type":"int","default":"0"},{"name":"STAT_ACCURACY","type":"float","default":"0"}])");
     write(settings / "configs.user.ini",
           "[user::general]\naccount_name=Lapis Tester\naccount_steamid=" + std::to_string(kSteamId) +
               "\n[user::saves]\nlocal_save_path=./saves\n");
@@ -114,6 +122,7 @@ void expect_identity(mock::Server &server)
     CHECK(identity.value("userId", "") == std::to_string(kSteamId));
     CHECK(identity.value("accountId", "") == "39734273");
     CHECK(identity.value("displayName", "") == "Lapis Tester");
+    CHECK(identity.value("appId", "") == "480");
 }
 
 // One frame of the game: adds the achievements it was told were stored.
@@ -173,6 +182,17 @@ void play_with_lapis(const Api &api)
 
     CHECK(api.set_presence(api.friends(), "status", "In the caves"));
     CHECK(request(server, "richPresence").value("status", "") == "In the caves");
+
+    // Stats go under the emulator's lower-cased names, and only when they change.
+    CHECK(api.set_stat_int(stats, "STAT_KILLS", 5));
+    CHECK(request(server, "statsUpdated").value("stats", Json()) == (Json{{"stat_kills", 5}}));
+    CHECK(api.set_stat_int(stats, "STAT_KILLS", 5));
+    CHECK(api.set_stat_float(stats, "STAT_ACCURACY", 0.5f));
+    CHECK(request(server, "statsUpdated").value("stats", Json()) == (Json{{"stat_accuracy", 0.5}}));
+    CHECK(api.reset_stats(stats, false));
+    const Json reset = request(server, "statsUpdated").value("stats", Json());
+    CHECK(reset == (Json{{"stat_kills", 0}, {"stat_accuracy", 0.0}}));
+    CHECK(reset["stat_kills"].is_number_integer() && reset["stat_accuracy"].is_number_float());
     const auto first = store(api, stats);
     CHECK(std::count(first.begin(), first.end(), "ACH_ONE") == 1);
     CHECK(std::count(first.begin(), first.end(), "ACH_UNDEFINED") == 0);
@@ -217,6 +237,7 @@ void play_without_lapis(const Api &api)
             CHECK(api.set_achievement(stats, "ACH_ONE"));
             CHECK(!api.set_achievement(stats, "ACH_UNDEFINED"));
             CHECK(api.set_presence(api.friends(), "status", "In the caves"));
+            CHECK(api.set_stat_int(stats, "STAT_KILLS", 3));
             CHECK(api.store_stats(stats));
             api.run_callbacks();
             api.shutdown();

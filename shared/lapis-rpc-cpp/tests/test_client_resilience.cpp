@@ -76,7 +76,7 @@ TEST_CASE(a_silent_close_is_retried_ever_more_slowly) {
 
 TEST_CASE(a_dropped_connection_repeats_what_is_safe_to_repeat) {
     Talk talk;
-    CHECK(talk.client.user_identity({"steam", "765", "", ""}));
+    CHECK(talk.client.user_identity({"steam", "765", "", "", ""}));
     answer(talk.server, next(talk.server));
     CHECK(talk.client.rich_presence({"steam", "Here", {}}));
     answer(talk.server, next(talk.server));

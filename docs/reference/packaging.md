@@ -1,10 +1,10 @@
 # Packaging and release
 
 lapis-emu-steam ships as a lapis-core extension package, one per platform. The manifest
-format is [lapis-extension.schema.json @ v0.1.0-beta.6](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-extension.schema.json)
+format is [lapis-extension.schema.json @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-extension.schema.json)
 (manifest schema version 2); releases and package integrity follow
-[lapis-extension-releases.md](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-extension-releases.md) and
-[lapis-extension-package.md](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-extension-package.md).
+[lapis-extension-releases.md](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-extension-releases.md) and
+[lapis-extension-package.md](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-extension-package.md).
 The scripts are in [packaging/](../../packaging/); recipes in [recipes.md](recipes.md).
 
 ## Manifests
@@ -39,7 +39,7 @@ BLAKE3) and `platforms` when it packs.
 
 Pushing a `v*` tag (or running `release.yml` by hand with an existing tag) builds both
 platforms, stages them as the artifacts `staging-windows` and `staging-linux`, and calls
-lapis-core's reusable `extension-release.yml@v0.1.0-beta.6` with `core-ref: v0.1.0-beta.6`. That
+lapis-core's reusable `extension-release.yml@v0.1.0-beta.7` with `core-ref: v0.1.0-beta.7`. That
 workflow packs, verifies and publishes the packages with a `SHA256SUMS` file; no key or secret is
 involved. The tag must be `v<semver>`, and its version overrides the template's `version`. A tag
 whose version has a pre-release part (`v0.2.0-beta.1`) becomes a GitHub prerelease; a plain
@@ -48,11 +48,15 @@ and verification on every push, without publishing.
 
 ## Pinned lapis-core
 
-The single pin is **v0.1.0-beta.6**, in three places that are bumped together:
+The single pin is **v0.1.0-beta.7**, in three places that are bumped together:
 
 - `.github/workflows/verify.yml`: `env.LAPIS_CORE_REF`
-- `.github/workflows/release.yml`: `uses: .../extension-release.yml@v0.1.0-beta.6`
-- `.github/workflows/release.yml`: `core-ref: v0.1.0-beta.6`
+- `.github/workflows/release.yml`: `uses: .../extension-release.yml@v0.1.0-beta.7`
+- `.github/workflows/release.yml`: `core-ref: v0.1.0-beta.7`
+
+The IPC fixtures vendored in `shared/lapis-rpc-cpp/tests/fixtures/` move with it: the first line
+of their `SOURCE.txt` names the same tag, which `just fixtures-check` checks
+([recipes.md](recipes.md)).
 
 Links in this reference to lapis-core documents use the same tag.
 

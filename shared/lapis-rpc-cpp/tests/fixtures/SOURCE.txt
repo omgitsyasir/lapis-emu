@@ -1,0 +1,22 @@
+lapis-core v0.1.0-beta.7 (commit 1ed3f799096bac68c020309e125d3d2a3b2a57a5)
+path: protocol/v1/fixtures/
+
+Byte copies of these files, replayed by tests/test_fixtures.cpp:
+
+README.md
+ipc/hello-ok.json
+ipc/method-not-found.json
+ipc/stats-updated-not-a-number.json
+ipc/stats-updated-ok.json
+ipc/stats-updated-too-many-entries.json
+ipc/stats-updated-too-many-stats.json
+ipc/user-identity-bad-app-id.json
+ipc/user-identity-ok.json
+ipc/user-identity-platform-unknown.json
+
+To refresh them after the lapis-core pin moves (LAPIS_CORE_REF in .github/workflows/verify.yml),
+change the tag on the first line and run, with lapis-core beside this repo or at LAPIS_CORE_DIR:
+
+    just fixtures-check --ref <tag> --update
+
+`just fixtures-check` alone reports any drift; CI runs it against the pinned tag.

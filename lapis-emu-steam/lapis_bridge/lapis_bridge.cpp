@@ -2,6 +2,8 @@
 // emulator header, so tests/ builds it on its own.
 #include "lapis_bridge.h"
 
+#include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -98,6 +100,30 @@ void with_client(Use &&use) noexcept
     } catch (...) {}
 }
 
+// The float's shortest round-trip decimal as a double: 0.1f is 0.1, not
+// 0.10000000149011612.
+double shortest(float value) noexcept
+{
+    // Both ignore the game's locale.
+    char text[32];
+    const auto written = std::to_chars(text, text + sizeof(text), value);
+    if (written.ec != std::errc()) return static_cast<double>(value);
+    double out = 0;
+    const auto read = std::from_chars(text, written.ptr, out);
+    return read.ec == std::errc() && read.ptr == written.ptr ? out : static_cast<double>(value);
+}
+
+void send_stat(const std::string &name, lapis::rpc::StatValue value) noexcept
+{
+    if (!reportable(name)) return;
+    with_client([&](lapis::rpc::Client &client, State &) {
+        lapis::rpc::Stats stats;
+        stats.platform = kPlatform;
+        stats.values.emplace(name, value);
+        client.stats_updated(stats);
+    });
+}
+
 // The client takes a full snapshot, with "status" apart from the other keys.
 void send_presence(lapis::rpc::Client &client, const std::map<std::string, std::string> &values)
 {
@@ -114,7 +140,7 @@ void send_presence(lapis::rpc::Client &client, const std::map<std::string, std::
 
 }
 
-void start(uint32_t /*appid*/, uint64_t steam_id, const char *player_name) noexcept
+void start(uint32_t appid, uint64_t steam_id, const char *player_name) noexcept
 {
     try {
         State &shared = state();
@@ -129,6 +155,7 @@ void start(uint32_t /*appid*/, uint64_t steam_id, const char *player_name) noexc
         identity.user_id = std::to_string(steam_id);
         identity.account_id = std::to_string(static_cast<uint32_t>(steam_id));
         identity.display_name = player_name ? player_name : "";
+        if (appid != 0) identity.app_id = std::to_string(appid);  // 0: unknown
         client->user_identity(identity);
 
         platform::pin_module();
@@ -211,6 +238,17 @@ void on_presence_cleared() noexcept
 void on_saves_written() noexcept
 {
     with_client([](lapis::rpc::Client &client, State &) { client.save_flush(kPlatform); });
+}
+
+void on_stat_changed(const std::string &name, int32_t value) noexcept
+{
+    send_stat(name, value);
+}
+
+void on_stat_changed(const std::string &name, float value) noexcept
+{
+    if (!std::isfinite(value)) return;
+    send_stat(name, shortest(value));
 }
 
 void apply_inbound(const std::function<void(const std::string &)> &unlock) noexcept

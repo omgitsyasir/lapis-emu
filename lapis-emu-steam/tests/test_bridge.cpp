@@ -24,6 +24,8 @@ void every_hook()
     lapis_bridge::on_presence_removed(nullptr);
     lapis_bridge::on_presence_cleared();
     lapis_bridge::on_saves_written();
+    lapis_bridge::on_stat_changed("stat_kills", int32_t{1});
+    lapis_bridge::on_stat_changed("stat_accuracy", 0.5f);
     lapis_bridge::apply_inbound([](const std::string &) { CHECK(!"nothing was received"); });
 }
 
@@ -91,7 +93,8 @@ TEST_CASE(identity_goes_first_and_the_token_only_in_hello)
     CHECK(identity == (Json{{"platform", "steam"},
                             {"userId", "76561198000000001"},
                             {"accountId", "39734273"},
-                            {"displayName", "Ada"}}));
+                            {"displayName", "Ada"},
+                            {"appId", "480"}}));
     lapis_bridge::stop();
 }
 

@@ -1,6 +1,7 @@
 #include "sanitize.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <ctime>
 
 namespace lapis::rpc::detail {
@@ -65,6 +66,16 @@ bool valid_store_id(std::string_view id) {
     return std::all_of(id.begin(), id.end(), [](char c) {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
                c == '-' || c == '_' || c == '.' || c == '@';
+    });
+}
+
+bool valid_app_id(std::string_view id) {
+    if (id.empty() || id.size() > kMaxAppId) {
+        return false;
+    }
+    return std::all_of(id.begin(), id.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+               c == '-' || c == '_' || c == '.';
     });
 }
 
@@ -133,6 +144,9 @@ bool sanitize(UserIdentity& identity) {
         return false;
     }
     identity.display_name = truncate_utf8(identity.display_name, kMaxText);
+    if (!identity.app_id.empty() && !valid_app_id(identity.app_id)) {
+        identity.app_id.clear();
+    }
     return true;
 }
 
@@ -179,6 +193,28 @@ bool sanitize(RichPresence& presence) {
     }
     presence.fields = std::move(fields);
     return true;
+}
+
+bool sanitize(Stats& stats) {
+    if (!normalize_platform(stats.platform)) {
+        return false;
+    }
+    std::map<std::string, StatValue> values;
+    for (const auto& [key, value] : stats.values) {
+        // Never truncated: a shorter name is another stat.
+        if (key.empty() || key.size() > kMaxText) {
+            continue;
+        }
+        if (value.kind == StatValue::Kind::Real && !std::isfinite(value.real)) {
+            continue;
+        }
+        std::string name = to_utf8(key);
+        if (name.size() <= kMaxText) {
+            values[std::move(name)] = value;
+        }
+    }
+    stats.values = std::move(values);
+    return !stats.values.empty();
 }
 
 }  // namespace lapis::rpc::detail

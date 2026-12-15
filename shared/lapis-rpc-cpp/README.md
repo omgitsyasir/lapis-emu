@@ -16,10 +16,11 @@ line.
 auto client = std::make_unique<lapis::rpc::Client>();  // reads the environment
 client->start();
 
-client->user_identity({"steam", "76561198000000000", "39734272", "Ada"});
+client->user_identity({"steam", "76561198000000000", "39734272", "Ada", "480"});
 client->achievement_unlocked({"steam", "ACH_FIRST_BLOOD", std::nullopt, std::nullopt});
 client->achievement_unlocked({"steam", "ACH_COLLECTOR", std::nullopt, lapis::rpc::Progress{3, 10}});
 client->rich_presence({"steam", "In the caves", {{"level", "3"}}});
+client->stats_updated({"steam", {{"kills", 42}, {"accuracy", 0.75}}});
 client->save_flush("steam");
 client->suspend_request("steam");
 
@@ -42,6 +43,10 @@ With CMake: `add_subdirectory(shared/lapis-rpc-cpp)` and link `lapis::rpc`.
   replaced. Identifiers (`user_id`, `account_id`, `api_name`) are never changed to fit: the
   call returns `false` instead.
 - Achievement progress with a `max` of 0 also returns `false`: the engine refuses it.
+- An invalid `app_id` is left out of the identity, not refused: the engine would refuse the
+  whole call. Stat names are never cut either: an entry whose name is empty or over 256 bytes
+  is dropped, as is a real that is not finite; `stats_updated` returns `false` when nothing is
+  left.
 
 ## Delivery
 
@@ -53,6 +58,11 @@ One request is in flight at a time. While there is no connection, messages wait:
   snapshot equal to the last one is ignored.
 - After a reconnect the last identity and presence are sent again. A request that was in
   flight is repeated, except a suspend, which is never sent late.
+- Stats are coalesced per platform: the latest value of each name, at most one call per
+  `stats_interval` (1 s) and at most 100 entries a call; a larger update goes in several calls,
+  one an interval (all at once when stopping). They are not resent after a reconnect. An
+  engine before IPC 1.1 answers `-32601`; then stats for that platform are dropped until the
+  next connection. At most 10000 names a run; values of new names past that are dropped.
 - At most `max_pending` (4096) messages wait; then the oldest is dropped.
 
 `diagnostics()` counts accepted and dropped messages and keeps the last error code. What is
@@ -93,4 +103,6 @@ and diagnostics. Start it from Lapis, or set `LAPIS_IPC_ENDPOINT` and `LAPIS_IPC
 
 ## Tests
 
-`just verify` from the repository root builds and tests x64 and x86.
+`just verify` from the repository root builds and tests x64 and x86. `test_client_stats` covers
+stats end to end, and `test_fixtures` replays lapis-core's conformance fixtures, vendored in
+`tests/fixtures/` (see its `SOURCE.txt`); `just fixtures-check` compares them with lapis-core.

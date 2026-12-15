@@ -30,7 +30,7 @@ Message presence(const std::string& status, const std::string& platform = "steam
 }
 
 Message identity(const std::string& user) {
-    return UserIdentity{"steam", user, "", ""};
+    return UserIdentity{"steam", user, "", "", ""};
 }
 
 // A short name for what comes out, or "-" for nothing.
