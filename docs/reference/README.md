@@ -13,7 +13,7 @@ Every surface is one entry with this template:
 | Field | Meaning |
 | :--- | :--- |
 | Name | The entry's heading |
-| Since | The `lapis-emu-steam` version that introduced it: the manifest `version`, `0.1.0` today |
+| Since | The `lapis-emu-steam` version that introduced it (the manifest `version` is `0.2.0` today; entries from the first release say `0.1.0`) |
 | Params | Inputs: arguments, fields, recipe parameters |
 | Result | What it returns or produces |
 | Errors | How it fails, and what the caller sees |
@@ -25,7 +25,7 @@ Every surface is one entry with this template:
 
 Protocols owned by another repo are linked at the pinned lapis-core tag, never copied. The
 authoritative IPC spec is
-[lapis-ipc.md @ v0.1.0-beta.5](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.5/protocol/v1/lapis-ipc.md).
+[lapis-ipc.md @ v0.1.0-beta.6](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-ipc.md).
 
 ## Entry convention
 

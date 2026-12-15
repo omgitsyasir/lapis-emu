@@ -35,12 +35,12 @@ stage platform:
 stage platform:
     bash packaging/stage.sh {{platform}}
 
-# Stage, pack, sign and verify an extension package; needs LAPIS_SIGNING_KEY
+# Stage, pack and verify an extension package (lapis-extpack from LAPIS_EXTPACK or LAPIS_CORE_DIR)
 [windows]
 package platform:
     @& "./packaging/package.ps1" -Platform {{platform}}
 
-# Stage, pack, sign and verify an extension package; needs LAPIS_SIGNING_KEY
+# Stage, pack and verify an extension package (lapis-extpack from LAPIS_EXTPACK or LAPIS_CORE_DIR)
 [unix]
 package platform:
     bash packaging/package.sh {{platform}}

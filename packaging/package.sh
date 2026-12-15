@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Stages, packs, signs and verifies one platform's extension package into build/package/dist.
-# Needs LAPIS_SIGNING_KEY (the seed from `lapis-extpack keygen`). lapis-extpack comes from
-# LAPIS_EXTPACK, else it is built from LAPIS_CORE_DIR (default: ../lapis-core).
+# Stages, packs and verifies one platform's extension package into build/package/dist.
+# lapis-extpack comes from LAPIS_EXTPACK, else it is built from LAPIS_CORE_DIR (default: ../lapis-core).
 # Usage: package.sh <windows|linux>
 set -euo pipefail
 
@@ -11,12 +10,6 @@ case "$platform" in
   *) echo "usage: package.sh <windows|linux>" >&2; exit 2 ;;
 esac
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
-if [ -z "${LAPIS_SIGNING_KEY:-}" ]; then
-  echo 'LAPIS_SIGNING_KEY is not set. Create a key with `lapis-extpack keygen`, keep the file out of' >&2
-  echo 'the repository, and export its seed as LAPIS_SIGNING_KEY.' >&2
-  exit 1
-fi
 
 extpack="${LAPIS_EXTPACK:-}"
 if [ -z "$extpack" ]; then

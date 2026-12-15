@@ -5,7 +5,7 @@ Monorepo for Lapis game emulator extensions and their shared C++ IPC client.
 - `shared/lapis-rpc-cpp/` — Shared JSON-RPC 2.0 client over native local IPC (Windows Named Pipes, Linux Unix domain sockets) matching `lapis-core`'s `protocol/` wire spec (`6i`).
 - `lapis-emu-steam/` — Refactored GBE fork producing `steam_api64.dll` / `steam_api.dll` / `libsteam_api.so` plus `manifest.json` (`6f` `overlay.add` + `beside` rules).
 - `docs/reference/` — Reference docs for every public surface, checked by `just docs-check` (keep them updated in the same change).
-- `packaging/` — Scripts to bundle and Ed25519-sign release archives for `lapis-core` (`6k`).
+- `packaging/` — Scripts to stage, pack and hash-verify release archives for `lapis-core` (`6k`).
 - `_upstream/` — **Read-only** gitignored reference copy of the previous `gbe_fork`. Never edit files in `_upstream/` or assume it exists in CI.
 
 ## Engineering Guardrails

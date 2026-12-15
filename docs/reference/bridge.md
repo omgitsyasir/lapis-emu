@@ -7,7 +7,7 @@ that is unless `LAPIS_IPC_ENDPOINT` and `LAPIS_IPC_TOKEN` are set and valid
 throw. The platform is always `steam`.
 
 The authoritative spec for params, bounds, errors and limits is
-[lapis-ipc.md @ v0.1.0-beta.5](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.5/protocol/v1/lapis-ipc.md);
+[lapis-ipc.md @ v0.1.0-beta.6](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-ipc.md);
 this page only says what lapis-emu sends and how.
 
 ## Hooks

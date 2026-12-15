@@ -114,7 +114,8 @@ class RealTree(unittest.TestCase):
         self.assertIn("hello", code["method"])
         self.assertIn("achievementUnlocked", code["notification"])
         self.assertIn("LAPIS_IPC_TOKEN", code["env"])
-        self.assertIn("LAPIS_SIGNING_KEY", code["env"])
+        self.assertIn("LAPIS_EXTPACK", code["env"])
+        self.assertNotIn("LAPIS_SIGNING_KEY", code["env"])
         self.assertIn("docs-check", code["recipe"])
         self.assertIn("lapis-extension.windows.json", code["manifest"])
 

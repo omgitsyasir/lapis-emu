@@ -28,7 +28,7 @@ Achievements are only known, and so only reported, when `steam_settings/achievem
 [packaging/lapis-extension.windows.json](packaging/lapis-extension.windows.json) and
 [packaging/lapis-extension.linux.json](packaging/lapis-extension.linux.json) are templates of the `lapis-extension.json`
 manifest: an overlay that swaps the game's Steam library for the length of a run and puts [NOTICE.txt](NOTICE.txt)
-beside it. `lapis-extpack` (lapis-core) fills in `files`, `platforms`, `publisherKey` and `signature` when it packs.
+beside it. `lapis-extpack` (lapis-core) fills in `files` and `platforms` when it packs.
 
 - `lapis-extension-windows.zip` holds `bin/steam_api64.dll` (replaces `steam_api64.dll`), `bin/steam_api.dll`
   (replaces `steam_api.dll`), `NOTICE.txt`, `LICENSE`, `CREDITS.md` and the filled-in `lapis-extension.json`.
@@ -42,13 +42,13 @@ The overlay schema cannot select a file by architecture, and the 32-bit and 64-b
 
 - `just stage <windows|linux>` lays out the package files under `build/package/staging/<platform>` from the build
   outputs (it does not build).
-- `just package <windows|linux>` stages, packs, signs and verifies into `build/package/dist`. It needs
-  `LAPIS_SIGNING_KEY` (the seed from `lapis-extpack keygen`) and either `LAPIS_EXTPACK` (path to `lapis-extpack`) or
-  `LAPIS_CORE_DIR` (a lapis-core checkout, default `../lapis-core`, where it is built). Never commit a seed file.
-- CI's `package-check` job packs and verifies both packages with an ephemeral key made for that run.
-- `.github/workflows/release.yml` runs on `v*` tags and calls lapis-core's `extension-release.yml`. The seed is the
-  secret `LAPIS_SIGNING_KEY` of the `release` environment and the public key is the repository variable
-  `LAPIS_PUBLISHER_KEY`. The release has `lapis-extension-windows.zip`, `lapis-extension-linux.zip` and `SHA256SUMS`.
+- `just package <windows|linux>` stages, packs and verifies into `build/package/dist`. It needs either
+  `LAPIS_EXTPACK` (path to `lapis-extpack`) or `LAPIS_CORE_DIR` (a lapis-core checkout, default `../lapis-core`, where
+  it is built).
+- CI's `package-check` job packs and verifies both packages.
+- `.github/workflows/release.yml` runs on `v*` tags and calls lapis-core's `extension-release.yml`, which packs,
+  verifies and publishes the packages. A tag with a pre-release part (`v0.2.0-beta.1`) becomes a GitHub prerelease.
+  The release has `lapis-extension-windows.zip`, `lapis-extension-linux.zip` and `SHA256SUMS`.
 
 ## Building
 

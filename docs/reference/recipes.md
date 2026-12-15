@@ -27,8 +27,8 @@ marked `[windows]`/`[unix]` have a variant per OS.
 
 - **Since:** 0.1.0
 - **Params:** `platform`: `windows` or `linux`.
-- **Result:** Stages, then packs, signs and verifies `build/package/dist/lapis-extension-<platform>.zip` with `lapis-extpack`.
-- **Errors:** `LAPIS_SIGNING_KEY` unset; no `lapis-extpack` (neither `LAPIS_EXTPACK` nor a lapis-core checkout at `LAPIS_CORE_DIR`); any staging, cargo, pack or verify failure.
+- **Result:** Stages, then packs and verifies `build/package/dist/lapis-extension-<platform>.zip` with `lapis-extpack`.
+- **Errors:** No `lapis-extpack` (neither `LAPIS_EXTPACK` nor a lapis-core checkout at `LAPIS_CORE_DIR`); any staging, cargo, pack or verify failure.
 - **Events:** —
 - **Example:** `just package linux`
 - **Notes:** Runs `packaging/package.ps1` or `package.sh`. See [env-vars.md](env-vars.md) and [packaging.md](packaging.md).

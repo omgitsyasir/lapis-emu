@@ -1,5 +1,5 @@
-// The shape lapis-core asks of the per-platform manifest templates. lapis-extpack fills in
-// files, platforms, publisherKey and signature when it packs, so only the rest is checked.
+// The shape lapis-core asks of the per-platform manifest templates (manifest schema version 2).
+// lapis-extpack fills in files and platforms when it packs, so only the rest is checked.
 #include <fstream>
 #include <map>
 #include <set>
@@ -48,9 +48,9 @@ TEST_CASE(each_template_is_an_overlay_that_may_write_game_files)
 {
     for (const Platform *platform : {&kWindows, &kLinux}) {
         const Json parsed = manifest(*platform);
-        CHECK(parsed.value("schemaVersion", 0) == 1);
+        CHECK(parsed.value("schemaVersion", 0) == 2);
         CHECK(parsed.value("id", "") == "lapis-emu-steam");
-        CHECK(parsed.value("version", "") == "0.1.0");
+        CHECK(parsed.value("version", "") == "0.2.0");
         CHECK(parsed.value("kind", "") == "Overlay");
         CHECK(!parsed.value("displayName", "").empty());
         CHECK(parsed.at("permissions") == Json::array({"gameFiles"}));
@@ -79,7 +79,18 @@ TEST_CASE(packaging_fills_in_what_a_template_leaves_out)
 {
     for (const Platform *platform : {&kWindows, &kLinux}) {
         const Json parsed = manifest(*platform);
-        for (const char *key : {"files", "publisherKey", "signature", "entryPoints"}) {
+        for (const char *key : {"files", "entryPoints"}) {
+            CHECK(!parsed.contains(key));
+        }
+    }
+}
+
+// publisherKey and signature were removed in manifest schema version 2 (decision D1).
+TEST_CASE(no_template_carries_a_signature)
+{
+    for (const Platform *platform : {&kWindows, &kLinux}) {
+        const Json parsed = manifest(*platform);
+        for (const char *key : {"publisherKey", "signature"}) {
             CHECK(!parsed.contains(key));
         }
     }

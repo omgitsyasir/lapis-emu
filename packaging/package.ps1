@@ -1,6 +1,5 @@
-# Stages, packs, signs and verifies one platform's extension package into build/package/dist.
-# Needs LAPIS_SIGNING_KEY (the seed from `lapis-extpack keygen`). lapis-extpack comes from
-# LAPIS_EXTPACK, else it is built from LAPIS_CORE_DIR (default: ../lapis-core).
+# Stages, packs and verifies one platform's extension package into build/package/dist.
+# lapis-extpack comes from LAPIS_EXTPACK, else it is built from LAPIS_CORE_DIR (default: ../lapis-core).
 # Works in Windows PowerShell 5.1 and pwsh, so this file stays ASCII.
 param(
     [Parameter(Mandatory = $true)]
@@ -18,12 +17,6 @@ function Invoke-Step([string]$tool, [string[]]$arguments) {
         Write-Host "FAILED ($LASTEXITCODE): $(Split-Path -Leaf $tool) $($arguments -join ' ')"
         exit 1
     }
-}
-
-if ([string]::IsNullOrEmpty($env:LAPIS_SIGNING_KEY)) {
-    Write-Host 'LAPIS_SIGNING_KEY is not set. Create a key with `lapis-extpack keygen`, keep the file out of'
-    Write-Host 'the repository, and export its seed as LAPIS_SIGNING_KEY.'
-    exit 1
 }
 
 $extpack = $env:LAPIS_EXTPACK

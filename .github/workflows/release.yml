@@ -1,6 +1,6 @@
-# Builds both platforms on a `v*` tag, then lets lapis-core's reusable extension-release.yml pack, sign and
-# publish the packages. The signing seed is the secret LAPIS_SIGNING_KEY of this repo's `release` environment, which
-# the reusable job runs in and which takes precedence; no secret is passed from here.
+# Builds both platforms on a `v*` tag, then lets lapis-core's reusable extension-release.yml pack, verify (BLAKE3
+# integrity, no signing) and publish the packages. A tag whose version has a pre-release part (e.g. v0.2.0-beta.1)
+# is published as a GitHub prerelease, otherwise as a stable release.
 # The release ref must already contain packaging/, so tags made before it cannot be released.
 name: release
 
@@ -105,18 +105,14 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   publish:
-    secrets:
-      LAPIS_SIGNING_KEY: ${{ secrets.LAPIS_SIGNING_KEY }}
     needs: [build-windows, build-linux, version]
     permissions:
       contents: write
-    uses: omgitsyasir/lapis-core/.github/workflows/extension-release.yml@v0.1.0-beta.5
+    uses: omgitsyasir/lapis-core/.github/workflows/extension-release.yml@v0.1.0-beta.6
     with:
       tag: ${{ inputs.tag || github.ref_name }}
       platforms: "windows linux"
       manifest: lapis-emu-steam/packaging/lapis-extension.{platform}.json
       artifact: staging-{platform}
       version: ${{ needs.version.outputs.version }}
-      core-ref: v0.1.0-beta.5
-      # The public key of the release key; the repository variable stays empty until that key exists.
-      publisher-key: ${{ vars.LAPIS_PUBLISHER_KEY }}
+      core-ref: v0.1.0-beta.6

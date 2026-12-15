@@ -1,17 +1,19 @@
 # Packaging and release
 
-lapis-emu-steam ships as a signed lapis-core extension package, one per platform. The manifest
-format is [lapis-extension.schema.json @ v0.1.0-beta.5](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.5/protocol/v1/lapis-extension.schema.json);
-releases and signing follow
-[lapis-extension-releases.md](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.5/protocol/v1/lapis-extension-releases.md) and
-[lapis-extension-signing.md](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.5/protocol/v1/lapis-extension-signing.md).
+lapis-emu-steam ships as a lapis-core extension package, one per platform. The manifest
+format is [lapis-extension.schema.json @ v0.1.0-beta.6](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-extension.schema.json)
+(manifest schema version 2); releases and package integrity follow
+[lapis-extension-releases.md](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-extension-releases.md) and
+[lapis-extension-package.md](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-extension-package.md).
 The scripts are in [packaging/](../../packaging/); recipes in [recipes.md](recipes.md).
 
 ## Manifests
 
 Templates in [lapis-emu-steam/packaging/](../../lapis-emu-steam/packaging/). Both have
-`schemaVersion` 1, `id` `lapis-emu-steam`, `version` `0.1.0` (the `Since` of this reference),
+`schemaVersion` 2, `id` `lapis-emu-steam`, `version` `0.2.0`,
 `kind` `Overlay`, `provides` `["overlay:steam-emulator"]` and `permissions` `["gameFiles"]`.
+Packages carry no `publisherKey` or `signature`; `lapis-extpack` fills in `files` (path, size,
+BLAKE3) and `platforms` when it packs.
 
 ### manifest `lapis-extension.windows.json`
 
@@ -37,18 +39,20 @@ Templates in [lapis-emu-steam/packaging/](../../lapis-emu-steam/packaging/). Bot
 
 Pushing a `v*` tag (or running `release.yml` by hand with an existing tag) builds both
 platforms, stages them as the artifacts `staging-windows` and `staging-linux`, and calls
-lapis-core's reusable `extension-release.yml@v0.1.0-beta.5` with `core-ref: v0.1.0-beta.5`. That
-workflow packs, signs (with the `release` environment's `LAPIS_SIGNING_KEY`) and publishes the
-packages. The tag must be `v<semver>`. `verify.yml`'s `package-check` job does the same packing
-with an ephemeral key on every push, without publishing.
+lapis-core's reusable `extension-release.yml@v0.1.0-beta.6` with `core-ref: v0.1.0-beta.6`. That
+workflow packs, verifies and publishes the packages with a `SHA256SUMS` file; no key or secret is
+involved. The tag must be `v<semver>`, and its version overrides the template's `version`. A tag
+whose version has a pre-release part (`v0.2.0-beta.1`) becomes a GitHub prerelease; a plain
+`v<semver>` becomes a stable release. `verify.yml`'s `package-check` job does the same packing
+and verification on every push, without publishing.
 
 ## Pinned lapis-core
 
-The single pin is **v0.1.0-beta.5**, in three places that are bumped together:
+The single pin is **v0.1.0-beta.6**, in three places that are bumped together:
 
 - `.github/workflows/verify.yml`: `env.LAPIS_CORE_REF`
-- `.github/workflows/release.yml`: `uses: .../extension-release.yml@v0.1.0-beta.5`
-- `.github/workflows/release.yml`: `core-ref: v0.1.0-beta.5`
+- `.github/workflows/release.yml`: `uses: .../extension-release.yml@v0.1.0-beta.6`
+- `.github/workflows/release.yml`: `core-ref: v0.1.0-beta.6`
 
 Links in this reference to lapis-core documents use the same tag.
 

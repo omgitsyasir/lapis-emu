@@ -18,7 +18,7 @@ Both are read by `Config::from_environment()` in
 - **Errors:** Unset or invalid (or `LAPIS_IPC_TOKEN` unset or invalid): the client is `Disabled`, there is no IPC and the game runs unaffected.
 - **Events:** —
 - **Example:** `LAPIS_IPC_ENDPOINT=\\.\pipe\lapis-ipc-1234`
-- **Notes:** Set by lapis-core when it launches the game; see "Finding the engine" in [lapis-ipc.md @ v0.1.0-beta.5](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.5/protocol/v1/lapis-ipc.md). A remote pipe is never accepted.
+- **Notes:** Set by lapis-core when it launches the game; see "Finding the engine" in [lapis-ipc.md @ v0.1.0-beta.6](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.6/protocol/v1/lapis-ipc.md). A remote pipe is never accepted.
 
 ### env `LAPIS_IPC_TOKEN`
 
@@ -32,21 +32,11 @@ Both are read by `Config::from_environment()` in
 
 ## Packaging (read by `packaging/package.ps1`, `package.sh`)
 
-### env `LAPIS_SIGNING_KEY`
-
-- **Since:** 0.1.0
-- **Params:** The Ed25519 seed written by `lapis-extpack keygen`.
-- **Result:** Signs the package made by `just package <platform>`.
-- **Errors:** Unset or empty: the script prints how to create a key and exits 1.
-- **Events:** —
-- **Example:** `lapis-extpack keygen --out ~/lapis-dev.key` then export the file's content as `LAPIS_SIGNING_KEY`.
-- **Notes:** Keep the key file out of the repository; never commit it. In the release workflow it is the `release` environment's secret.
-
 ### env `LAPIS_EXTPACK`
 
 - **Since:** 0.1.0
 - **Params:** Path to a `lapis-extpack` binary.
-- **Result:** Used to pack, sign and verify.
+- **Result:** Used to pack and verify.
 - **Errors:** Path does not exist: the script exits 1.
 - **Events:** —
 - **Example:** `LAPIS_EXTPACK=../lapis-core/target/release/lapis-extpack.exe`

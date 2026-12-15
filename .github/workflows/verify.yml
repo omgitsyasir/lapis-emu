@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  LAPIS_CORE_REF: v0.1.0-beta.5
+  LAPIS_CORE_REF: v0.1.0-beta.6
 
 jobs:
   windows:
@@ -119,8 +119,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Packs, signs and verifies both packages with lapis-core's lapis-extpack and a key made here for
-  # this run only. Nothing from this job is uploaded or published.
+  # Packs and verifies both packages with lapis-core's lapis-extpack at the pinned tag. Nothing from
+  # this job is uploaded or published.
   package-check:
     needs: [emu-windows, emu-linux]
     runs-on: ubuntu-24.04
@@ -153,17 +153,12 @@ jobs:
         with:
           pattern: staging-*
           path: staging
-      - name: Pack and verify with an ephemeral key
+      - name: Pack and verify
         run: |
+          set -euo pipefail
           extpack="$PWD/lapis-core/target/release/lapis-extpack"
-          # EPHEMERAL, CI only: never uploaded or published.
-          key="$RUNNER_TEMP/ephemeral.key"
-          "$extpack" keygen --out "$key"
-          echo "::add-mask::$(cat "$key")"
-          export LAPIS_SIGNING_KEY="$(cat "$key")"
           for p in windows linux; do
             "$extpack" pack --manifest "src/lapis-emu-steam/packaging/lapis-extension.$p.json" \
               --platform "$p" --root "staging/staging-$p" --out "$RUNNER_TEMP/dist"
             "$extpack" verify --zip "$RUNNER_TEMP/dist/lapis-extension-$p.zip" --platform "$p"
           done
-          rm -f "$key"
