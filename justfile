@@ -15,6 +15,16 @@ verify:
     bash lapis-emu-steam/build.sh
     bash lapis-emu-steam/tests/run.sh smoke
 
+# Check that docs/reference/ documents every public surface, and nothing that is gone
+[windows]
+docs-check:
+    @python scripts/docs_check.py; exit $LASTEXITCODE
+
+# Check that docs/reference/ documents every public surface, and nothing that is gone
+[unix]
+docs-check:
+    python3 scripts/docs_check.py
+
 # Stage the files of an extension package (windows or linux) in build/package/staging
 [windows]
 stage platform:

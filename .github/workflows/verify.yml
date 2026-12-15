@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  LAPIS_CORE_REF: v0.1.0-beta.3
+  LAPIS_CORE_REF: v0.1.0-beta.5
 
 jobs:
   windows:
@@ -38,6 +38,18 @@ jobs:
           ctest --test-dir build/rpc-cpp-x86 --output-on-failure --no-tests=error
       - name: Test the emulator's bridge and manifest (x64, x86)
         run: bash lapis-emu-steam/tests/run.sh bridge
+
+  # docs/reference/ against the code. Non-blocking until P2.
+  docs:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the docs checker
+        run: python3 scripts/docs_check.py --self-test
+      - name: Check docs/reference
+        run: python3 scripts/docs_check.py
 
   # lapis-emu-steam: the dependencies are built (or found cached) first.
   emu-deps:
