@@ -108,11 +108,11 @@ jobs:
     needs: [build-windows, build-linux, version]
     permissions:
       contents: write
-    uses: omgitsyasir/lapis-core/.github/workflows/extension-release.yml@v0.1.0-beta.7
+    uses: omgitsyasir/lapis-core/.github/workflows/extension-release.yml@v0.1.0-beta.8
     with:
       tag: ${{ inputs.tag || github.ref_name }}
       platforms: "windows linux"
       manifest: lapis-emu-steam/packaging/lapis-extension.{platform}.json
       artifact: staging-{platform}
       version: ${{ needs.version.outputs.version }}
-      core-ref: v0.1.0-beta.7
+      core-ref: v0.1.0-beta.8

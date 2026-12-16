@@ -2,8 +2,9 @@
 """Checks that docs/reference/ documents every public surface of lapis-emu, and nothing that is gone.
 
 An entry is a level-3 heading `### <kind> `<name>`` followed by the bullet labels of the doc
-standard (see docs/reference/README.md). Most kinds are enumerated from the code; `file` and
-`contract` are doc-only. Standard library only.
+standard (see docs/reference/README.md). Most kinds are enumerated from the code (`error` is
+every `emulator.*` string literal in lapis-emu-steam/prepare/src); `file` and `contract` are
+doc-only. Standard library only.
 
 Usage: python scripts/docs_check.py [--self-test]
 """
@@ -15,7 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS_DIR = "docs/reference"
 
 LABELS = ("Since", "Params", "Result", "Errors", "Events", "Example", "Notes")
-CHECKED_KINDS = ("bridge", "client", "type", "method", "notification", "env", "recipe", "manifest")
+CHECKED_KINDS = ("bridge", "client", "type", "method", "notification", "env", "recipe", "manifest",
+                 "error")
 DOC_ONLY_KINDS = ("file", "contract")
 
 BRIDGE_HEADER = "lapis-emu-steam/lapis_bridge/lapis_bridge.h"
@@ -25,6 +27,7 @@ RPC_SRC = "shared/lapis-rpc-cpp/src"
 BRIDGE_DIR = "lapis-emu-steam/lapis_bridge"
 PACKAGING_DIR = "packaging"
 MANIFEST_DIR = "lapis-emu-steam/packaging"
+PREPARE_SRC = "lapis-emu-steam/prepare/src"
 JUSTFILE = "justfile"
 
 _COMMENT_OR_LITERAL = re.compile(
@@ -90,6 +93,10 @@ def env_vars_cpp(text):
 
 def env_vars_scripts(text):
     return set(re.findall(r"(?:\$env:|\$\{?)(LAPIS_[A-Z0-9_]+)", text))
+
+
+def error_codes(text):
+    return set(re.findall(r'"(emulator\.[a-z0-9._-]+)"', strip_cpp_comments(text)))
 
 
 def recipes(text):
@@ -211,6 +218,13 @@ def enumerate_code(root):
         add("recipe", recipes(text), JUSTFILE)
 
     add("manifest", (p.name for p in sorted((root / MANIFEST_DIR).glob("*.json"))), MANIFEST_DIR)
+
+    prepare_sources = sorted(p for p in (root / PREPARE_SRC).glob("*")
+                             if p.suffix in (".cpp", ".hpp") and p.is_file())
+    if not prepare_sources:
+        problems.append(f"expected source files {PREPARE_SRC}/*.cpp, *.hpp are missing")
+    for path in prepare_sources:
+        add("error", error_codes(_read(path)), path.relative_to(root).as_posix())
 
     for kind in CHECKED_KINDS:
         if not code[kind]:

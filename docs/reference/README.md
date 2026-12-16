@@ -2,7 +2,8 @@
 
 `docs/reference/` is the reference for every public surface of lapis-emu: the hooks the
 emulator calls, the shared IPC client, the wire messages it sends and receives, the
-environment variables it and the packaging scripts read, the files it consumes, the extension
+environment variables it and the packaging scripts read, the overlay prepare program
+`lapis-emu-prepare` and its error codes, the `steam_settings/` files it writes, the extension
 manifests and the `just` recipes. It follows the documentation standard of the Lapis roadmap
 (ROADMAP §3) and is kept current in the same change as the code it describes.
 
@@ -13,7 +14,7 @@ Every surface is one entry with this template:
 | Field | Meaning |
 | :--- | :--- |
 | Name | The entry's heading |
-| Since | The `lapis-emu-steam` version that introduced it (the manifest `version` is `0.2.0` today; entries from the first release say `0.1.0`) |
+| Since | The `lapis-emu-steam` version that introduced it (the manifest `version` is `0.3.0` today; entries from the first release say `0.1.0`) |
 | Params | Inputs: arguments, fields, recipe parameters |
 | Result | What it returns or produces |
 | Errors | How it fails, and what the caller sees |
@@ -25,7 +26,7 @@ Every surface is one entry with this template:
 
 Protocols owned by another repo are linked at the pinned lapis-core tag, never copied. The
 authoritative IPC spec is
-[lapis-ipc.md @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-ipc.md).
+[lapis-ipc.md @ v0.1.0-beta.8](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.8/protocol/v1/lapis-ipc.md).
 
 ## Entry convention
 
@@ -56,8 +57,9 @@ Headings inside fenced code blocks are ignored. The kinds:
 | `env` | `LAPIS_*` variables read by the bridge, the client and `packaging/*.ps1`, `*.sh` |
 | `recipe` | Recipes of the `justfile` |
 | `manifest` | Files of `lapis-emu-steam/packaging/*.json` |
-| `file` | Doc-only: not cross-checked (no emulator code yet) |
-| `contract` | Doc-only: not cross-checked (not defined yet) |
+| `error` | `emulator.*` data codes in string literals of `lapis-emu-steam/prepare/src/*.cpp`, `*.hpp` |
+| `file` | Doc-only: the `steam_settings/` files the prepare program writes |
+| `contract` | Doc-only: the `prepare` contract as lapis-emu-steam implements it |
 
 ## Checking
 
@@ -74,14 +76,13 @@ both and is non-blocking until P2.
 | [bridge.md](bridge.md) | The emulator hooks (`lapis_bridge`), the wire messages they send, the notifications they receive |
 | [rpc-client.md](rpc-client.md) | `lapis::rpc::Client` and its value types |
 | [env-vars.md](env-vars.md) | `LAPIS_*` environment variables, runtime and packaging |
-| [steam-settings.md](steam-settings.md) | The `steam_settings/` files the emulator reads |
-| [prepare.md](prepare.md) | The prepare contract (not defined yet) |
+| [steam-settings.md](steam-settings.md) | The `steam_settings/` files the prepare program writes |
+| [prepare.md](prepare.md) | The prepare program: contract and error codes |
 | [packaging.md](packaging.md) | Extension manifests, release flow, the lapis-core pin, building against unreleased core |
 | [recipes.md](recipes.md) | `just` recipes |
 
 ## Known gaps
 
-- The prepare contract: TODO (P3-core-06).
-- The emulator writing `steam_settings/` itself (today lapis-launcher writes it): TODO (P3).
 - IPC conformance: `test_fixtures` in lapis-rpc-cpp replays only lapis-core's `hello-ok`, `user-identity-*`,
-  `stats-updated-*` and `method-not-found` fixtures; the others: TODO (P0-core-01).
+  `stats-updated-*` and `method-not-found` fixtures; the others: TODO (P0-core-01). The
+  `sidecar/prepare/` fixtures are replayed by the prepare program's tests.

@@ -14,20 +14,23 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $emu = Join-Path $root 'lapis-emu-steam'
 
-# bin/ name -> build output, per platform. Linux ships the x64 build only: the manifest
-# cannot select by architecture and both builds are named libsteam_api.so.
+# bin/ name -> build output, per platform. Linux ships both builds of libsteam_api.so, in
+# bin/x86 and bin/x64; the manifest's replace rules pick one by the game file's arch.
 if ($Platform -eq 'windows') {
     $build = Join-Path $emu 'build/win/vs2022/release/regular'
     $buildScript = 'lapis-emu-steam/build.ps1'
     $binaries = [ordered]@{
-        'steam_api64.dll' = Join-Path $build 'x64/steam_api64.dll'
-        'steam_api.dll'   = Join-Path $build 'x86/steam_api.dll'
+        'steam_api64.dll'       = Join-Path $build 'x64/steam_api64.dll'
+        'steam_api.dll'         = Join-Path $build 'x86/steam_api.dll'
+        'lapis-emu-prepare.exe' = Join-Path $emu 'build/prepare/win-x64/Release/lapis-emu-prepare.exe'
     }
 } else {
     $build = Join-Path $emu 'build/linux/gmake/release/regular'
     $buildScript = 'lapis-emu-steam/build.sh'
     $binaries = [ordered]@{
-        'libsteam_api.so' = Join-Path $build 'x64/libsteam_api.so'
+        'x86/libsteam_api.so' = Join-Path $build 'x86/libsteam_api.so'
+        'x64/libsteam_api.so' = Join-Path $build 'x64/libsteam_api.so'
+        'lapis-emu-prepare'   = Join-Path $emu 'build/prepare/linux-x64/lapis-emu-prepare'
     }
 }
 
@@ -60,7 +63,9 @@ if ($Out) {
 
 New-Item -ItemType Directory -Force -Path (Join-Path $target 'bin') | Out-Null
 foreach ($name in $binaries.Keys) {
-    Copy-Item -LiteralPath $binaries[$name] -Destination (Join-Path $target "bin/$name")
+    $destination = Join-Path $target "bin/$name"
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+    Copy-Item -LiteralPath $binaries[$name] -Destination $destination
 }
 foreach ($name in $shipped) {
     Copy-Item -LiteralPath (Join-Path $emu $name) -Destination (Join-Path $target $name)

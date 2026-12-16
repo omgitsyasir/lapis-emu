@@ -15,15 +15,17 @@ case "$platform" in
   windows)
     build="$emu/build/win/vs2022/release/regular"
     build_script="lapis-emu-steam/build.ps1"
-    names=(steam_api64.dll steam_api.dll)
-    sources=("$build/x64/steam_api64.dll" "$build/x86/steam_api.dll")
+    names=(steam_api64.dll steam_api.dll lapis-emu-prepare.exe)
+    sources=("$build/x64/steam_api64.dll" "$build/x86/steam_api.dll"
+             "$emu/build/prepare/win-x64/Release/lapis-emu-prepare.exe")
     ;;
   linux)
-    # x64 only: the manifest cannot select by architecture and both builds are libsteam_api.so.
+    # Both builds, in bin/x86 and bin/x64: the manifest's replace rules pick one by arch.
     build="$emu/build/linux/gmake/release/regular"
     build_script="lapis-emu-steam/build.sh"
-    names=(libsteam_api.so)
-    sources=("$build/x64/libsteam_api.so")
+    names=(x86/libsteam_api.so x64/libsteam_api.so lapis-emu-prepare)
+    sources=("$build/x86/libsteam_api.so" "$build/x64/libsteam_api.so"
+             "$emu/build/prepare/linux-x64/lapis-emu-prepare")
     ;;
   *)
     echo "usage: stage.sh <windows|linux> [out]" >&2
@@ -56,8 +58,11 @@ fi
 
 mkdir -p "$target/bin"
 for i in "${!names[@]}"; do
+  mkdir -p "$(dirname "$target/bin/${names[$i]}")"
   cp "${sources[$i]}" "$target/bin/${names[$i]}"
 done
+# lapis-extpack zips entry points 0755 anyway.
+if [ -f "$target/bin/lapis-emu-prepare" ]; then chmod 0755 "$target/bin/lapis-emu-prepare"; fi
 for name in "${shipped[@]}"; do
   cp "$emu/$name" "$target/$name"
 done

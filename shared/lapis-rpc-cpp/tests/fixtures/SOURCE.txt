@@ -1,7 +1,8 @@
-lapis-core v0.1.0-beta.7 (commit 1ed3f799096bac68c020309e125d3d2a3b2a57a5)
+lapis-core v0.1.0-beta.8 (commit a75455feafa3362ec31e41f67e536c6ce9946d76)
 path: protocol/v1/fixtures/
 
-Byte copies of these files, replayed by tests/test_fixtures.cpp:
+Byte copies of these files. ipc/ is replayed by tests/test_fixtures.cpp; sidecar/prepare/ is
+replayed by lapis-emu-steam/prepare/tests/test_end_to_end.cpp and test_request.cpp:
 
 README.md
 ipc/hello-ok.json
@@ -13,6 +14,8 @@ ipc/stats-updated-too-many-stats.json
 ipc/user-identity-bad-app-id.json
 ipc/user-identity-ok.json
 ipc/user-identity-platform-unknown.json
+sidecar/prepare/error.json
+sidecar/prepare/ok.json
 
 To refresh them after the lapis-core pin moves (LAPIS_CORE_REF in .github/workflows/verify.yml),
 change the tag on the first line and run, with lapis-core beside this repo or at LAPIS_CORE_DIR:

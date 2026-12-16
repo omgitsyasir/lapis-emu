@@ -1,30 +1,50 @@
 // The shape lapis-core asks of the per-platform manifest templates (manifest schema version 2).
 // lapis-extpack fills in files and platforms when it packs, so only the rest is checked.
+#include <algorithm>
 #include <fstream>
-#include <map>
 #include <set>
 #include <string>
+#include <tuple>
+#include <vector>
 
 #include "nlohmann/json.hpp"
 #include "test_framework.hpp"
 
 using Json = nlohmann::json;
-using Replaced = std::map<std::string, std::string>;
 
 namespace {
 
 const std::string kDirectory = LAPIS_EMU_DIR;
 
-struct Platform {
-    std::string name;
-    Replaced replaced;
+// A replace rule; an empty arch means the rule has no arch member.
+struct Rule {
+    std::string target;
+    std::string source;
+    std::string arch;
+    bool operator<(const Rule &other) const
+    {
+        return std::tie(target, source, arch) < std::tie(other.target, other.source, other.arch);
+    }
+    bool operator==(const Rule &other) const
+    {
+        return std::tie(target, source, arch) == std::tie(other.target, other.source, other.arch);
+    }
 };
 
-// Written with value_type so that two pairs of string literals are not read as an iterator range.
+struct Platform {
+    std::string name;
+    std::vector<Rule> rules;  // sorted
+    std::string entry_point;
+};
+
 const Platform kWindows = {"windows",
-                           {Replaced::value_type{"steam_api64.dll", "bin/steam_api64.dll"},
-                            Replaced::value_type{"steam_api.dll", "bin/steam_api.dll"}}};
-const Platform kLinux = {"linux", {Replaced::value_type{"libsteam_api.so", "bin/libsteam_api.so"}}};
+                           {{"steam_api.dll", "bin/steam_api.dll", ""},
+                            {"steam_api64.dll", "bin/steam_api64.dll", ""}},
+                           "bin/lapis-emu-prepare.exe"};
+const Platform kLinux = {"linux",
+                         {{"libsteam_api.so", "bin/x64/libsteam_api.so", "x86_64"},
+                          {"libsteam_api.so", "bin/x86/libsteam_api.so", "x86"}},
+                         "bin/lapis-emu-prepare"};
 
 Json manifest(const Platform &platform)
 {
@@ -35,11 +55,21 @@ Json manifest(const Platform &platform)
     return parsed;
 }
 
-std::set<std::string> libraries(const Platform &platform)
+std::vector<Rule> rules_of(const Json &parsed)
 {
-    std::set<std::string> names;
-    for (const auto &entry : platform.replaced) names.insert(entry.first);
-    return names;
+    std::vector<Rule> rules;
+    for (const Json &rule : parsed.at("overlay").at("replace")) {
+        rules.push_back({rule.at("target").get<std::string>(), rule.at("source").get<std::string>(),
+                         rule.value("arch", "")});
+    }
+    std::sort(rules.begin(), rules.end());
+    return rules;
+}
+
+std::string lower(std::string text)
+{
+    for (char &c : text) c = (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+    return text;
 }
 
 }  // namespace
@@ -50,9 +80,10 @@ TEST_CASE(each_template_is_an_overlay_that_may_write_game_files)
         const Json parsed = manifest(*platform);
         CHECK(parsed.value("schemaVersion", 0) == 2);
         CHECK(parsed.value("id", "") == "lapis-emu-steam");
-        CHECK(parsed.value("version", "") == "0.2.0");
+        CHECK(parsed.value("version", "") == "0.3.0");
         CHECK(parsed.value("kind", "") == "Overlay");
         CHECK(!parsed.value("displayName", "").empty());
+        CHECK(parsed.value("displayName", "").find("64-bit") == std::string::npos);
         CHECK(parsed.at("permissions") == Json::array({"gameFiles"}));
         CHECK(!parsed.at("provides").empty());
         for (const Json &capability : parsed.at("provides")) {
@@ -78,10 +109,18 @@ TEST_CASE(each_template_targets_one_platform)
 TEST_CASE(packaging_fills_in_what_a_template_leaves_out)
 {
     for (const Platform *platform : {&kWindows, &kLinux}) {
+        CHECK(!manifest(*platform).contains("files"));
+    }
+}
+
+TEST_CASE(each_template_declares_its_prepare_program)
+{
+    for (const Platform *platform : {&kWindows, &kLinux}) {
         const Json parsed = manifest(*platform);
-        for (const char *key : {"files", "entryPoints"}) {
-            CHECK(!parsed.contains(key));
-        }
+        CHECK(parsed.at("entryPoints") == Json::array({platform->entry_point}));
+        CHECK(parsed.at("overlay").value("prepare", false) == true);
+        REQUIRE(parsed.at("overlay").contains("prepareOptional"));
+        CHECK(parsed.at("overlay").at("prepareOptional") == false);
     }
 }
 
@@ -99,12 +138,25 @@ TEST_CASE(no_template_carries_a_signature)
 TEST_CASE(each_library_is_replaced_by_its_own_build)
 {
     for (const Platform *platform : {&kWindows, &kLinux}) {
-        const Json parsed = manifest(*platform);
-        Replaced replaced;
-        for (const Json &rule : parsed.at("overlay").at("replace")) {
-            CHECK(replaced.emplace(rule.at("target").get<std::string>(), rule.at("source").get<std::string>()).second);
+        CHECK(rules_of(manifest(*platform)) == platform->rules);
+    }
+}
+
+TEST_CASE(a_target_has_rules_all_with_arch_or_none)
+{
+    const std::set<std::string> arches = {"x86", "x86_64", "arm64"};
+    for (const Platform *platform : {&kWindows, &kLinux}) {
+        std::set<std::string> with_arch;
+        std::set<std::string> without_arch;
+        std::set<std::pair<std::string, std::string>> seen;
+        for (const Rule &rule : rules_of(manifest(*platform))) {
+            (rule.arch.empty() ? without_arch : with_arch).insert(lower(rule.target));
+            CHECK(seen.emplace(lower(rule.target), rule.arch).second);
+            CHECK(rule.arch.empty() || arches.count(rule.arch) == 1);
         }
-        CHECK(replaced == platform->replaced);
+        for (const std::string &target : with_arch) {
+            CHECK(without_arch.count(target) == 0);
+        }
     }
 }
 
@@ -114,12 +166,14 @@ TEST_CASE(only_a_notice_is_added_beside_each_library)
         const Json parsed = manifest(*platform);
         std::set<std::string> beside;
         for (const Json &rule : parsed.at("overlay").at("add")) {
-            // Never under steam_settings/, which the host writes itself.
+            // Never under steam_settings/: the pack's prepare program writes those.
             CHECK(rule.at("path") == "lapis-emu-steam.NOTICE.txt");
             CHECK(rule.at("source") == "NOTICE.txt");
             CHECK(beside.insert(rule.at("beside").get<std::string>()).second);
         }
-        CHECK(beside == libraries(*platform));
+        std::set<std::string> targets;
+        for (const Rule &rule : platform->rules) targets.insert(rule.target);
+        CHECK(beside == targets);
     }
 }
 
@@ -130,6 +184,7 @@ TEST_CASE(every_file_that_is_not_built_is_in_the_tree)
         const Json parsed = manifest(*platform);
         for (const Json &rule : parsed.at("overlay").at("replace")) sources.insert(rule.at("source").get<std::string>());
         for (const Json &rule : parsed.at("overlay").at("add")) sources.insert(rule.at("source").get<std::string>());
+        for (const Json &entry : parsed.at("entryPoints")) sources.insert(entry.get<std::string>());
     }
     for (const std::string &path : sources) {
         if (path.rfind("bin/", 0) == 0) continue;

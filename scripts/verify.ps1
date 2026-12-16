@@ -1,7 +1,8 @@
 # Builds and tests every target, for x64 and x86. Runs in Windows PowerShell 5.1 too,
 # so this file stays ASCII.
-# -Target rpc is what needs no third-party code: shared/lapis-rpc-cpp and the tests of
-# the emulator's bridge (CMake). emu is lapis-emu-steam (Premake) and its smoke test.
+# -Target rpc is what needs no third-party code: shared/lapis-rpc-cpp, the tests of
+# the emulator's bridge (CMake) and the overlay prepare program's tests (x64 only).
+# emu is lapis-emu-steam (Premake), its prepare program and its smoke test.
 param(
     [ValidateSet('all', 'rpc', 'emu')]
     [string]$Target = 'all'
@@ -58,6 +59,12 @@ if ($Target -ne 'emu') {
             '--target', 'test_bridge', 'test_bridge_stats', 'test_manifest')
         Invoke-Step $ctest @('--test-dir', $build, '-C', 'Release', '--output-on-failure', '--no-tests=error')
     }
+
+    # The prepare program runs on the host, which is 64-bit: x64 only.
+    $build = Join-Path $root 'build/prepare-tests-x64'
+    Invoke-Step $cmake @('-S', (Join-Path $root 'lapis-emu-steam/prepare'), '-B', $build, '-A', 'x64')
+    Invoke-Step $cmake @('--build', $build, '--config', 'Release', '--parallel')
+    Invoke-Step $ctest @('--test-dir', $build, '-C', 'Release', '--output-on-failure', '--no-tests=error')
 }
 
 # Throws when a step fails.
@@ -79,5 +86,5 @@ if ($Target -ne 'rpc') {
     }
 }
 
-Write-Host 'Verification passed (x64 and Win32).'
+Write-Host 'Verification passed (x64 and Win32; prepare x64).'
 exit 0

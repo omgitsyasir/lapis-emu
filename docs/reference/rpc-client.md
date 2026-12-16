@@ -5,7 +5,7 @@
 [types.hpp](../../shared/lapis-rpc-cpp/include/lapis/rpc/types.hpp), in `namespace lapis::rpc`.
 Delivery order, coalescing and threading are described in the library's
 [README](../../shared/lapis-rpc-cpp/README.md); the wire format is
-[lapis-ipc.md @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-ipc.md).
+[lapis-ipc.md @ v0.1.0-beta.8](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.8/protocol/v1/lapis-ipc.md).
 
 `explicit Client(Config config = Config::from_environment(), Options options = {})` opens no
 handle and starts no thread; with an invalid `Config` the client is `Disabled` and every call

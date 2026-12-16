@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 env:
-  LAPIS_CORE_REF: v0.1.0-beta.7
+  # v0.1.0-beta.8 is the first tag with the overlay prepare call; shipped only once the tag exists.
+  LAPIS_CORE_REF: v0.1.0-beta.8
 
 jobs:
   windows:
@@ -38,6 +39,14 @@ jobs:
           ctest --test-dir build/rpc-cpp-x86 --output-on-failure --no-tests=error
       - name: Test the emulator's bridge and manifest (x64, x86)
         run: bash lapis-emu-steam/tests/run.sh bridge
+      - name: Test the prepare program (x64, sanitizers)
+        run: |
+          cmake -S lapis-emu-steam/prepare -B build/prepare-tests -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DLAPIS_PREPARE_STATIC_RUNTIME=OFF \
+            "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS" \
+            "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"
+          cmake --build build/prepare-tests --parallel
+          ctest --test-dir build/prepare-tests --output-on-failure --no-tests=error
 
   # docs/reference/ against the code. Non-blocking until P2.
   docs:

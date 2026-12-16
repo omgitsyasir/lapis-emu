@@ -1,12 +1,13 @@
 {
   "schemaVersion": 2,
   "id": "lapis-emu-steam",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "kind": "Overlay",
   "displayName": "Lapis Steam Emulator",
   "platforms": ["windows"],
   "provides": ["overlay:steam-emulator"],
   "permissions": ["gameFiles"],
+  "entryPoints": ["bin/lapis-emu-prepare.exe"],
   "overlay": {
     "replace": [
       { "target": "steam_api64.dll", "source": "bin/steam_api64.dll" },
@@ -15,6 +16,8 @@
     "add": [
       { "path": "lapis-emu-steam.NOTICE.txt", "source": "NOTICE.txt", "beside": "steam_api64.dll" },
       { "path": "lapis-emu-steam.NOTICE.txt", "source": "NOTICE.txt", "beside": "steam_api.dll" }
-    ]
+    ],
+    "prepare": true,
+    "prepareOptional": false
   }
 }

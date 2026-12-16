@@ -18,7 +18,7 @@ Both are read by `Config::from_environment()` in
 - **Errors:** Unset or invalid (or `LAPIS_IPC_TOKEN` unset or invalid): the client is `Disabled`, there is no IPC and the game runs unaffected.
 - **Events:** —
 - **Example:** `LAPIS_IPC_ENDPOINT=\\.\pipe\lapis-ipc-1234`
-- **Notes:** Set by lapis-core when it launches the game; see "Finding the engine" in [lapis-ipc.md @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-ipc.md). A remote pipe is never accepted.
+- **Notes:** Set by lapis-core when it launches the game; see "Finding the engine" in [lapis-ipc.md @ v0.1.0-beta.8](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.8/protocol/v1/lapis-ipc.md). A remote pipe is never accepted.
 
 ### env `LAPIS_IPC_TOKEN`
 

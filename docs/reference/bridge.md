@@ -7,7 +7,7 @@ that is unless `LAPIS_IPC_ENDPOINT` and `LAPIS_IPC_TOKEN` are set and valid
 throw. The platform is always `steam`.
 
 The authoritative spec for params, bounds, errors and limits is
-[lapis-ipc.md @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-ipc.md);
+[lapis-ipc.md @ v0.1.0-beta.8](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.8/protocol/v1/lapis-ipc.md);
 this page only says what lapis-emu sends and how.
 
 ## Hooks
@@ -184,7 +184,7 @@ are camelCase; empty optional fields are left out.
   ```
   {"jsonrpc":"2.0","id":8,"method":"statsUpdated","params":{"platform":"steam","stats":{"stat_kills":42,"stat_accuracy":0.75}}}
   ```
-- **Notes:** Sent by `bridge on_stat_changed`. The latest values, not a delta: the client merges what waits (the newer value of a name wins), sends at most one call a second per platform and at most 100 entries a call (a larger update goes in several calls, one a second, all at once when stopping), and drops new names past 10000 in a run. A refused batch is not retried; `ipc.rateLimited` sends it again after a pause. Not resent after a reconnect. See `statsUpdated` in [lapis-ipc.md @ v0.1.0-beta.7](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.7/protocol/v1/lapis-ipc.md).
+- **Notes:** Sent by `bridge on_stat_changed`. The latest values, not a delta: the client merges what waits (the newer value of a name wins), sends at most one call a second per platform and at most 100 entries a call (a larger update goes in several calls, one a second, all at once when stopping), and drops new names past 10000 in a run. A refused batch is not retried; `ipc.rateLimited` sends it again after a pause. Not resent after a reconnect. See `statsUpdated` in [lapis-ipc.md @ v0.1.0-beta.8](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.8/protocol/v1/lapis-ipc.md).
 
 ### method `saveFlush`
 

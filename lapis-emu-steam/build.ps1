@@ -1,4 +1,5 @@
-# Builds steam_api64.dll (x64) and steam_api.dll (x86) with VS 2022.
+# Builds steam_api64.dll (x64) and steam_api.dll (x86) with VS 2022, and the overlay
+# prepare program lapis-emu-prepare.exe (x64) with CMake.
 # Runs in Windows PowerShell 5.1 too, so this file stays ASCII.
 param([switch]$DepsOnly)
 
@@ -87,7 +88,21 @@ try {
         $output = "build/win/vs2022/release/regular/$dll"
         if (-not (Test-Path $output)) { throw "Build succeeded but $output is missing." }
     }
-    Write-Host 'lapis-emu-steam built (x64 and x86).'
+
+    # The prepare program: cmake from PATH, else the one that comes with Visual Studio.
+    $cmake = Get-Command 'cmake' -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1 | ForEach-Object { $_.Source }
+    if (-not $cmake) {
+        $cmake = & $vswhere -latest -products * -find '**\CMake\bin\cmake.exe' | Select-Object -First 1
+    }
+    if (-not $cmake) { throw 'cmake not found: install CMake, or Visual Studio with its C++ CMake tools.' }
+    Invoke-Step $cmake @('-S', 'prepare', '-B', 'build/prepare/win-x64', '-A', 'x64',
+        '-DLAPIS_PREPARE_BUILD_TESTS=OFF')
+    Invoke-Step $cmake @('--build', 'build/prepare/win-x64', '--config', 'Release',
+        '--target', 'lapis-emu-prepare', '--parallel')
+    $output = 'build/prepare/win-x64/Release/lapis-emu-prepare.exe'
+    if (-not (Test-Path $output)) { throw "Build succeeded but $output is missing." }
+    Write-Host 'lapis-emu-steam built (x64 and x86, prepare program x64).'
 } finally {
     $env:CMAKE_GENERATOR = $oldGenerator
     Pop-Location

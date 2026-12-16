@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Checks the IPC fixtures vendored from lapis-core against lapis-core itself.
+"""Checks the fixtures vendored from lapis-core against lapis-core itself.
 
 The files under shared/lapis-rpc-cpp/tests/fixtures/ (except SOURCE.txt) are byte copies of
 lapis-core's protocol/v1/fixtures/ at the pinned tag; CRLF and LF are treated alike. Also
-reported: a lapis-core ipc fixture whose name starts like a vendored one (user-identity-,
-stats-updated-) but is not vendored, and a SOURCE.txt tag that differs from LAPIS_CORE_REF in
-.github/workflows/verify.yml. Standard library only; never changes lapis-core.
+reported: a lapis-core fixture in a watched folder that is not vendored (ipc/ names starting
+user-identity- or stats-updated-, and every sidecar/prepare/ file), and a SOURCE.txt tag that
+differs from LAPIS_CORE_REF in .github/workflows/verify.yml. --update also vendors such missing
+watched fixtures. Standard library only; never changes lapis-core.
 
 Usage: python scripts/fixtures_check.py [--core DIR] [--ref REF] [--require] [--update]
        python scripts/fixtures_check.py --self-test
@@ -26,7 +27,8 @@ VENDORED = "shared/lapis-rpc-cpp/tests/fixtures"
 CORE_FIXTURES = "protocol/v1/fixtures"
 SOURCE = "SOURCE.txt"
 WORKFLOW = ".github/workflows/verify.yml"
-WATCHED_PREFIXES = ("user-identity-", "stats-updated-")
+# (folder under protocol/v1/fixtures/, name prefixes that must be vendored)
+WATCHED = (("ipc", ("user-identity-", "stats-updated-")), ("sidecar/prepare", ("",)))
 
 _SOURCE_TAG = re.compile(r"^lapis-core (\S+)")
 _PIN = re.compile(r"(?m)^\s*LAPIS_CORE_REF:\s*(\S+)\s*$")
@@ -63,15 +65,30 @@ class Core:
             capture_output=True, check=False)
         return result.stdout if result.returncode == 0 else None
 
-    def ipc_names(self):
-        """File names under protocol/v1/fixtures/ipc/."""
+    def names(self, folder):
+        """JSON file names directly under protocol/v1/fixtures/<folder>/."""
         if self.ref is None:
-            directory = self.path / CORE_FIXTURES / "ipc"
+            directory = self.path / CORE_FIXTURES / folder
             return sorted(p.name for p in directory.glob("*.json")) if directory.is_dir() else []
         result = subprocess.run(
-            ["git", "-C", str(self.path), "ls-tree", "--name-only", f"{self.ref}:{CORE_FIXTURES}/ipc"],
+            ["git", "-C", str(self.path), "ls-tree", "--name-only",
+             f"{self.ref}:{CORE_FIXTURES}/{folder}"],
             capture_output=True, text=True, check=False)
-        return sorted(result.stdout.split()) if result.returncode == 0 else []
+        if result.returncode != 0:
+            return []
+        return sorted(n for n in result.stdout.split() if n.endswith(".json"))
+
+
+def missing_watched(vendored_dir, core):
+    """Relative paths of watched lapis-core fixtures that are not vendored."""
+    files = set(vendored_files(vendored_dir))
+    missing = []
+    for folder, prefixes in WATCHED:
+        for name in core.names(folder):
+            rel = f"{folder}/{name}"
+            if name.startswith(prefixes) and rel not in files:
+                missing.append(rel)
+    return missing
 
 
 def source_tag(vendored_dir):
@@ -103,10 +120,8 @@ def check(vendored_dir, core, workflow):
             problems.append(f"{rel}: not in lapis-core ({core.describe()})")
         elif normalized((Path(vendored_dir) / rel).read_bytes()) != normalized(theirs):
             problems.append(f"{rel}: differs from lapis-core ({core.describe()})")
-    vendored_names = {rel.split("/", 1)[1] for rel in files if rel.startswith("ipc/")}
-    for name in core.ipc_names():
-        if name.startswith(WATCHED_PREFIXES) and name not in vendored_names:
-            problems.append(f"ipc/{name}: in lapis-core but not vendored")
+    for rel in missing_watched(vendored_dir, core):
+        problems.append(f"{rel}: in lapis-core but not vendored")
     tag = source_tag(vendored_dir)
     pin = pinned_ref(workflow)
     if tag is None:
@@ -117,14 +132,18 @@ def check(vendored_dir, core, workflow):
 
 
 def update(vendored_dir, core):
-    """Writes every vendored file from lapis-core. Returns problems."""
+    """Writes every vendored file, and every missing watched one, from lapis-core.
+
+    Returns problems."""
     problems = []
-    for rel in vendored_files(vendored_dir):
+    for rel in vendored_files(vendored_dir) + missing_watched(vendored_dir, core):
         theirs = core.read(rel)
         if theirs is None:
             problems.append(f"{rel}: not in lapis-core ({core.describe()})")
         else:
-            (Path(vendored_dir) / rel).write_bytes(theirs)
+            target = Path(vendored_dir) / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(theirs)
     return problems
 
 

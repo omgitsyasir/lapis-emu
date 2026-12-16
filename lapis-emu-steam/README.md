@@ -1,7 +1,8 @@
 # lapis-emu-steam
 
 The Lapis Steam API emulator: a stripped copy of GBE (`gbe_fork`) that builds `steam_api64.dll`,
-`steam_api.dll` and `libsteam_api.so`.
+`steam_api.dll` and `libsteam_api.so`, plus `lapis-emu-prepare`, the small program that writes its
+`steam_settings/` before each launch ([prepare/](prepare/)).
 
 ## Provenance and license
 
@@ -17,26 +18,29 @@ written saves, and it applies the achievements that `lapis-core` reports back. I
 `LAPIS_IPC_ENDPOINT` and `LAPIS_IPC_TOKEN` are set, which `lapis-core` does for the games it starts. Without them,
 or while nothing listens there, the library behaves as it would alone.
 
-The bridge only reports the emulator's identity. To choose the player's name and Steam ID, the host writes
-`steam_settings/configs.user.ini` (`[user::general]` `account_name`, `account_steamid`), for example through the
-`extra_files` of an overlay binding.
-
-Achievements are only known, and so only reported, when `steam_settings/achievements.json` defines them.
+The bridge only reports the emulator's identity. The player's name, Steam ID and language, the owned DLC and the
+achievement definitions come from `steam_settings/`, which the pack's prepare program writes before each launch
+from what `lapis-core` hands it (see [docs/reference/prepare.md](../docs/reference/prepare.md) and
+[steam-settings.md](../docs/reference/steam-settings.md)). Unlocks and progress are reported whether or not
+`achievements.json` defines them.
 
 ## Extension package
 
 [packaging/lapis-extension.windows.json](packaging/lapis-extension.windows.json) and
 [packaging/lapis-extension.linux.json](packaging/lapis-extension.linux.json) are templates of the `lapis-extension.json`
-manifest: an overlay that swaps the game's Steam library for the length of a run and puts [NOTICE.txt](NOTICE.txt)
-beside it. `lapis-extpack` (lapis-core) fills in `files` and `platforms` when it packs.
+manifest: an overlay that swaps the game's Steam library for the length of a run, puts [NOTICE.txt](NOTICE.txt)
+beside it and runs its prepare program (`entryPoints[0]`, `overlay.prepare`) to write `steam_settings/`.
+`lapis-extpack` (lapis-core) fills in `files` and `platforms` when it packs.
 
 - `lapis-extension-windows.zip` holds `bin/steam_api64.dll` (replaces `steam_api64.dll`), `bin/steam_api.dll`
-  (replaces `steam_api.dll`), `NOTICE.txt`, `LICENSE`, `CREDITS.md` and the filled-in `lapis-extension.json`.
-- `lapis-extension-linux.zip` holds `bin/libsteam_api.so`, `NOTICE.txt`, `LICENSE`, `CREDITS.md` and the manifest.
+  (replaces `steam_api.dll`), `bin/lapis-emu-prepare.exe`, `NOTICE.txt`, `LICENSE`, `CREDITS.md` and the filled-in
+  `lapis-extension.json`.
+- `lapis-extension-linux.zip` holds `bin/x86/libsteam_api.so`, `bin/x64/libsteam_api.so`, `bin/lapis-emu-prepare`,
+  `NOTICE.txt`, `LICENSE`, `CREDITS.md` and the manifest.
 
-The overlay schema cannot select a file by architecture, and the 32-bit and 64-bit Linux builds are both named
-`libsteam_api.so`, so the Linux package ships the x64 build only. While it is applied it replaces whatever
-`libsteam_api.so` the game ships, so a 32-bit native Linux game will not start: do not bind it to 32-bit Linux games.
+Both Linux builds ship: the two replace rules for `libsteam_api.so` carry `arch` `x86` and `x86_64`, and lapis-core
+picks the one matching the ELF machine of the game's own library (a game whose library is neither fails the launch
+with `overlay.archMismatch`).
 
 ## Packaging and releasing
 
@@ -52,7 +56,8 @@ The overlay schema cannot select a file by architecture, and the 32-bit and 64-b
 
 ## Building
 
-Windows needs Visual Studio 2022 or its Build Tools (x64 and x86 C++ tools) and `git`:
+Windows needs Visual Studio 2022 or its Build Tools (x64 and x86 C++ tools, and CMake, which comes with its C++
+CMake tools) and `git`:
 
 ```powershell
 ./build.ps1
@@ -79,6 +84,8 @@ Outputs:
 | Windows x86 | `build/win/vs2022/release/regular/x86/steam_api.dll` |
 | Linux x64 | `build/linux/gmake/release/regular/x64/libsteam_api.so` |
 | Linux x86 | `build/linux/gmake/release/regular/x86/libsteam_api.so` |
+| Windows prepare program (x64) | `build/prepare/win-x64/Release/lapis-emu-prepare.exe` |
+| Linux prepare program (x64) | `build/prepare/linux-x64/lapis-emu-prepare` |
 
 ## What was removed from upstream
 

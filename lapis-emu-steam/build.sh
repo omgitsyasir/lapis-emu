@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds libsteam_api.so (x64 and x86). Run as: bash lapis-emu-steam/build.sh [--deps-only]
+# Builds libsteam_api.so (x64 and x86) and the overlay prepare program lapis-emu-prepare (x64).
+# Run as: bash lapis-emu-steam/build.sh [--deps-only]
 set -euo pipefail
 
 deps_only=0
@@ -66,4 +67,11 @@ for so in x64/libsteam_api.so x86/libsteam_api.so; do
     output="build/linux/gmake/release/regular/$so"
     [[ -f "$output" ]] || { echo "Build succeeded but $output is missing." >&2; exit 1; }
 done
-echo "lapis-emu-steam built (x64 and x86)."
+
+# The prepare program, with the cmake from PATH or the one third-party/ brings.
+cmake="$(command -v cmake || echo third-party/deps/linux/cmake/bin/cmake)"
+"$cmake" -S prepare -B build/prepare/linux-x64 -DCMAKE_BUILD_TYPE=Release -DLAPIS_PREPARE_BUILD_TESTS=OFF
+"$cmake" --build build/prepare/linux-x64 --target lapis-emu-prepare --parallel "$jobs"
+output=build/prepare/linux-x64/lapis-emu-prepare
+[[ -f "$output" ]] || { echo "Build succeeded but $output is missing." >&2; exit 1; }
+echo "lapis-emu-steam built (x64 and x86, prepare program x64)."

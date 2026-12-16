@@ -3,6 +3,8 @@
 import contextlib
 import io
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -77,6 +79,48 @@ class Check(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("ipc/stats-updated-new.json: in lapis-core but not vendored", out)
         self.assertNotIn("session-info-ok", out)
+
+    def test_an_unvendored_prepare_fixture_is_reported(self):
+        prepare = self.tree.core / fc.CORE_FIXTURES / "sidecar/prepare"
+        prepare.mkdir(parents=True)
+        (prepare / "ok.json").write_bytes(OK)
+        acquire = self.tree.core / fc.CORE_FIXTURES / "sidecar/acquire"
+        acquire.mkdir(parents=True)
+        (acquire / "ok.json").write_bytes(OK)
+        code, out = self.tree.run()
+        self.assertEqual(code, 1)
+        self.assertIn("sidecar/prepare/ok.json: in lapis-core but not vendored", out)
+        self.assertNotIn("sidecar/acquire", out)
+
+    def test_update_vendors_a_missing_watched_fixture(self):
+        prepare = self.tree.core / fc.CORE_FIXTURES / "sidecar/prepare"
+        prepare.mkdir(parents=True)
+        (prepare / "error.json").write_bytes(OK.replace(b"ok", b"error"))
+        (self.tree.core / fc.CORE_FIXTURES / "ipc/session-info-ok.json").write_bytes(OK)
+        code, out = self.tree.run("--update")
+        self.assertEqual(code, 0, out)
+        vendored = self.tree.vendored / "sidecar/prepare/error.json"
+        self.assertEqual(vendored.read_bytes(), OK.replace(b"ok", b"error"))
+        self.assertFalse((self.tree.vendored / "ipc/session-info-ok.json").exists())
+        self.assertIn("fixtures-check: OK (3 files", out)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_names_at_a_ref_come_from_git(self):
+        prepare = self.tree.core / fc.CORE_FIXTURES / "sidecar/prepare"
+        prepare.mkdir(parents=True)
+        (prepare / "ok.json").write_bytes(OK)
+        (prepare / "notes.txt").write_bytes(OK)
+        git = ["git", "-C", str(self.tree.core), "-c", "user.name=t", "-c", "user.email=t@t",
+               "-c", "commit.gpgsign=false"]
+        subprocess.run(git[:3] + ["init", "-q"], check=True)
+        subprocess.run(git + ["add", "-A"], check=True)
+        subprocess.run(git + ["commit", "-q", "-m", "x"], check=True)
+        (prepare / "later.json").write_bytes(OK)
+        core = fc.Core(self.tree.core, "HEAD")
+        self.assertEqual(core.names("sidecar/prepare"), ["ok.json"])
+        self.assertEqual(core.names("sidecar/none"), [])
+        self.assertEqual(fc.Core(self.tree.core).names("sidecar/prepare"),
+                         ["later.json", "ok.json"])
 
     def test_the_pin_and_the_source_move_together(self):
         (self.tree.repo / fc.WORKFLOW).write_text("env:\n  LAPIS_CORE_REF: v2\n", encoding="utf-8")

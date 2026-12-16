@@ -53,6 +53,13 @@ class CodeParsers(unittest.TestCase):
                    'echo "$LAPIS_V"\n')
         self.assertEqual(dc.env_vars_scripts(scripts), {"LAPIS_Z", "LAPIS_W", "LAPIS_V"})
 
+    def test_error_codes(self):
+        text = ('return {-32000, "emulator.invalid_app_id", m, false};\n'
+                '// "emulator.old_code" is gone\n/* "emulator.older" */\n'
+                'const char *a = "emulator"; const char *b = "sidecar.error";\n'
+                'x("emulator.write_failed");\n')
+        self.assertEqual(dc.error_codes(text), {"emulator.invalid_app_id", "emulator.write_failed"})
+
     def test_recipes(self):
         text = ('set windows-shell := ["powershell.exe"]\nexport FOO := "1"\n\n'
                 "# Run all builds\n[windows]\nverify:\n    @& ./x.ps1\n\n"
@@ -125,6 +132,10 @@ class RealTree(unittest.TestCase):
         self.assertIn("StatValue", code["type"])
         self.assertIn("fixtures-check", code["recipe"])
         self.assertNotIn("Kind", code["type"])
+        self.assertEqual(set(code["error"]), {
+            "emulator.parse_error", "emulator.unknown_method", "emulator.invalid_params",
+            "emulator.invalid_app_id", "emulator.unsafe_path", "emulator.write_failed",
+            "emulator.result_too_large"})
 
 
 if __name__ == "__main__":
