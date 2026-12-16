@@ -201,6 +201,20 @@ local function merge_list(src, dest)
     return res
 end
 
+-- Quotes a path for the shell, so a checkout in a folder with spaces works.
+local function quoted(p)
+    return '"' .. p .. '"'
+end
+
+-- Runs a shell command. On Windows cmd.exe /c drops the first and last quote of a
+-- line that starts with one, so the whole line gets an extra pair.
+local function run(cmd)
+    if os.host() == 'windows' then
+        cmd = '"' .. cmd .. '"'
+    end
+    return os.execute(cmd)
+end
+
 
 if _OPTIONS['j'] and not string.match(_OPTIONS['j'], '^[1-9]+$') then
     error("Invalid argument for --j")
@@ -294,7 +308,7 @@ local function cmake_build(dep_folder, arch_iden, extra_cmd_defs, c_flags_init, 
     end
 
     local cmake_common_defs_str = '-D' .. table.concat(cmake_common_defs, ' -D') .. ' -DCMAKE_INSTALL_PREFIX="' .. install_dir .. '"'
-    local cmd_gen = mycmake .. ' -S "' .. dep_base .. '" -B "' .. build_dir .. '" ' .. cmake_common_defs_str
+    local cmd_gen = quoted(mycmake) .. ' -S "' .. dep_base .. '" -B "' .. build_dir .. '" ' .. cmake_common_defs_str
 
     local all_cflags_init = {}
     local all_cxxflags_init = {}
@@ -404,7 +418,7 @@ local function cmake_build(dep_folder, arch_iden, extra_cmd_defs, c_flags_init, 
     end
 
     -- generate cmake config
-    local ok = os.execute(cmd_gen)
+    local ok = run(cmd_gen)
     if not ok then
         error("failed to generate")
         return
@@ -421,7 +435,7 @@ local function cmake_build(dep_folder, arch_iden, extra_cmd_defs, c_flags_init, 
     if _OPTIONS['j'] then
         parallel_str = parallel_str .. ' ' .. _OPTIONS['j']
     end
-    local ok = os.execute(mycmake .. ' --build "' .. build_dir .. '" --config Release' .. parallel_str .. verbose_build_str)
+    local ok = run(quoted(mycmake) .. ' --build "' .. build_dir .. '" --config Release' .. parallel_str .. verbose_build_str)
     if not ok then
         error("failed to build")
         return
@@ -433,9 +447,9 @@ local function cmake_build(dep_folder, arch_iden, extra_cmd_defs, c_flags_init, 
         return
     end
 
-    local cmd_install = mycmake.. ' --install "' .. build_dir .. '" --prefix "' .. install_dir .. '"'
+    local cmd_install = quoted(mycmake) .. ' --install "' .. build_dir .. '" --prefix "' .. install_dir .. '"'
     print(cmd_install)
-    local ok = os.execute(cmd_install)
+    local ok = run(cmd_install)
     if not ok then
         error("failed to install")
         return
@@ -522,9 +536,9 @@ for _, dep in pairs(deps_to_extract) do
     local ext = string.lower(string.sub(archive_file, -7)) -- ".tar.gz"
     local ok_cmd = false
     if ext == ".tar.gz" then
-        ok_cmd = os.execute(extractor .. ' -bso0 -bse2 x "' .. archive_file .. '" -so | "' .. extractor .. '" -bso0 -bse2 x -si -ttar -y -aoa -o"' .. deps_dir .. '"')
+        ok_cmd = run(quoted(extractor) .. ' -bso0 -bse2 x "' .. archive_file .. '" -so | ' .. quoted(extractor) .. ' -bso0 -bse2 x -si -ttar -y -aoa -o"' .. deps_dir .. '"')
     else
-        ok_cmd = os.execute(extractor .. ' -bso0 -bse2 x "' .. archive_file .. '" -y -aoa -o"' .. out_folder .. '"')
+        ok_cmd = run(quoted(extractor) .. ' -bso0 -bse2 x "' .. archive_file .. '" -y -aoa -o"' .. out_folder .. '"')
     end
     if not ok_cmd then
         error('extraction failed')

@@ -199,17 +199,27 @@ local function genproto()
         end
     end
 
+    -- Quoted, so a checkout in a folder with spaces works. On Windows cmd.exe /c drops
+    -- the first and last quote of a line that starts with one: the line gets an extra pair.
+    local protoc = '"' .. protoc_exe .. '"'
     if (os.host() == "linux" and os.target() == "windows") then
-        protoc_exe = 'wine ' .. protoc_exe
+        protoc = 'wine ' .. protoc
+    end
+    local function run(args)
+        local cmd = protoc .. ' ' .. args
+        if os.host() == 'windows' then
+            cmd = '"' .. cmd .. '"'
+        end
+        return os.execute(cmd)
     end
 
-    if not os.execute(protoc_exe .. ' dll/gc_steam/steammessages.proto -I./dll/gc_steam --cpp_out=' .. out_dir ) then
+    if not run('dll/gc_steam/steammessages.proto -I./dll/gc_steam --cpp_out=' .. out_dir) then
         return
     end
-    if not os.execute(protoc_exe .. ' dll/gc_tf2/*.proto -I./dll/gc_steam -I./dll/gc_tf2 --cpp_out=' .. out_dir_tf2 ) then
+    if not run('dll/gc_tf2/*.proto -I./dll/gc_steam -I./dll/gc_tf2 --cpp_out=' .. out_dir_tf2) then
         return
     end
-    return os.execute(protoc_exe .. ' dll/net.proto -I./dll/ --cpp_out=' .. out_dir)
+    return run('dll/net.proto -I./dll/ --cpp_out=' .. out_dir)
 end
 
 
