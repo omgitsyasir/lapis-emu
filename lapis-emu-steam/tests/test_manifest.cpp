@@ -124,6 +124,26 @@ TEST_CASE(each_template_declares_its_prepare_program)
     }
 }
 
+// Core defaults a missing role to patch, and hosts bind only role emulator; emulates names the
+// canonical-id namespace (steam:<appId>) the launcher reads the app id from. v0.3.0-beta.1 shipped
+// without either, so both are required here.
+TEST_CASE(each_template_is_the_steam_emulator)
+{
+    for (const Platform *platform : {&kWindows, &kLinux}) {
+        const Json parsed = manifest(*platform);
+        const Json &overlay = parsed.at("overlay");
+        REQUIRE(overlay.contains("role"));
+        REQUIRE(overlay.contains("emulates"));
+        CHECK(overlay.at("role") == "emulator");
+        CHECK(overlay.at("emulates") == "steam");
+        // Core's rule for emulates: ^[a-z0-9-]{1,64}$.
+        const std::string emulates = overlay.at("emulates").get<std::string>();
+        CHECK(!emulates.empty() && emulates.size() <= 64);
+        CHECK(std::all_of(emulates.begin(), emulates.end(),
+                          [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; }));
+    }
+}
+
 // publisherKey and signature were removed in manifest schema version 2 (decision D1).
 TEST_CASE(no_template_carries_a_signature)
 {

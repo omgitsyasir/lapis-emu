@@ -16,6 +16,10 @@ Templates in [lapis-emu-steam/packaging/](../../lapis-emu-steam/packaging/). Bot
 Since 0.3.0 both carry `entryPoints` (the prepare program, [prepare.md](prepare.md)) and
 `overlay.prepare: true`, `overlay.prepareOptional: false`: before each launch the engine runs the
 program, which writes `steam_settings/` ([steam-settings.md](steam-settings.md)).
+Since the v0.3.0-beta.2 release both also declare `overlay.role` `emulator` and `overlay.emulates`
+`steam` (core fields since v0.1.0-beta.7): core lists the pack as an emulator, not a patch (its
+default), so hosts offer it for binding and read the Steam app id from the game's `steam:`
+canonical id. v0.3.0-beta.1 lacked both; `test_manifest` now fails if either is missing.
 Packages carry no `publisherKey` or `signature`; `lapis-extpack` fills in only `files` (path,
 size, BLAKE3) and `platforms` when it packs.
 
@@ -23,7 +27,7 @@ size, BLAKE3) and `platforms` when it packs.
 
 - **Since:** 0.1.0
 - **Params:** `platforms` `["windows"]`; `displayName` "Lapis Steam Emulator"; `entryPoints` `["bin/lapis-emu-prepare.exe"]`.
-- **Result:** `overlay.replace`: `steam_api64.dll` from `bin/steam_api64.dll` (x64 build) and `steam_api.dll` from `bin/steam_api.dll` (x86 build), no `arch`. `overlay.add`: `lapis-emu-steam.NOTICE.txt` from `NOTICE.txt`, `beside` each of the two libraries. `overlay.prepare` `true`, `overlay.prepareOptional` `false`. The staging folder also holds `bin/lapis-emu-prepare.exe`.
+- **Result:** `overlay.replace`: `steam_api64.dll` from `bin/steam_api64.dll` (x64 build) and `steam_api.dll` from `bin/steam_api.dll` (x86 build), no `arch`. `overlay.add`: `lapis-emu-steam.NOTICE.txt` from `NOTICE.txt`, `beside` each of the two libraries. `overlay.role` `emulator`, `overlay.emulates` `steam`. `overlay.prepare` `true`, `overlay.prepareOptional` `false`. The staging folder also holds `bin/lapis-emu-prepare.exe`.
 - **Errors:** `just stage windows` fails when a build output (the prepare program included) or `NOTICE.txt`, `LICENSE`, `CREDITS.md` is missing; `lapis-extpack pack`/`verify` reject a manifest the schema refuses.
 - **Events:** —
 - **Example:** `just package windows` → `build/package/dist/lapis-extension-windows.zip`
@@ -33,7 +37,7 @@ size, BLAKE3) and `platforms` when it packs.
 
 - **Since:** 0.1.0
 - **Params:** `platforms` `["linux"]`; `displayName` "Lapis Steam Emulator"; `entryPoints` `["bin/lapis-emu-prepare"]`.
-- **Result:** `overlay.replace`: two rules for `libsteam_api.so`, from `bin/x86/libsteam_api.so` with `arch` `x86` and from `bin/x64/libsteam_api.so` with `arch` `x86_64`. `overlay.add`: `lapis-emu-steam.NOTICE.txt` from `NOTICE.txt` `beside` it. `overlay.prepare` `true`, `overlay.prepareOptional` `false`.
+- **Result:** `overlay.replace`: two rules for `libsteam_api.so`, from `bin/x86/libsteam_api.so` with `arch` `x86` and from `bin/x64/libsteam_api.so` with `arch` `x86_64`. `overlay.add`: `lapis-emu-steam.NOTICE.txt` from `NOTICE.txt` `beside` it. `overlay.role` `emulator`, `overlay.emulates` `steam`. `overlay.prepare` `true`, `overlay.prepareOptional` `false`.
 - **Errors:** As the Windows manifest.
 - **Events:** —
 - **Example:** `just package linux` → `build/package/dist/lapis-extension-linux.zip`

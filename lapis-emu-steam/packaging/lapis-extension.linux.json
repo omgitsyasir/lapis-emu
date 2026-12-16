@@ -9,6 +9,8 @@
   "permissions": ["gameFiles"],
   "entryPoints": ["bin/lapis-emu-prepare"],
   "overlay": {
+    "role": "emulator",
+    "emulates": "steam",
     "replace": [
       { "target": "libsteam_api.so", "source": "bin/x86/libsteam_api.so", "arch": "x86" },
       { "target": "libsteam_api.so", "source": "bin/x64/libsteam_api.so", "arch": "x86_64" }

@@ -9,6 +9,8 @@
   "permissions": ["gameFiles"],
   "entryPoints": ["bin/lapis-emu-prepare.exe"],
   "overlay": {
+    "role": "emulator",
+    "emulates": "steam",
     "replace": [
       { "target": "steam_api64.dll", "source": "bin/steam_api64.dll" },
       { "target": "steam_api.dll", "source": "bin/steam_api.dll" }
