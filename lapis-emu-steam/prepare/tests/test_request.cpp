@@ -1,6 +1,6 @@
 // handle_line in-process: parse errors, method and params checks, ids, and the vendored
 // sidecar/prepare fixtures' params.
-#include <regex>
+#include <cstddef>
 #include <string>
 #include <variant>
 
@@ -14,7 +14,16 @@ using json = nlohmann::json;
 
 namespace {
 
-const std::regex kDataCode("^[a-z0-9][a-z0-9._-]{0,63}$");
+// ^[a-z0-9][a-z0-9._-]{0,63}$ without <regex>, which GCC 15 flags under -Werror.
+bool is_data_code(const std::string &code) {
+    if (code.empty() || code.size() > 64) return false;
+    for (std::size_t i = 0; i < code.size(); ++i) {
+        char ch = code[i];
+        bool alnum = (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9');
+        if (!alnum && (i == 0 || (ch != '.' && ch != '_' && ch != '-'))) return false;
+    }
+    return true;
+}
 
 json answer(const std::string &line) {
     std::string response = handle_line(line, Log());
@@ -33,7 +42,7 @@ json error_of(const std::string &line, int rpc_code, const std::string &code) {
     CHECK(error["message"].is_string());
     CHECK(error["data"]["code"] == code);
     CHECK(error["data"]["retryable"].is_boolean());
-    CHECK(std::regex_match(error["data"]["code"].get<std::string>(), kDataCode));
+    CHECK(is_data_code(error["data"]["code"].get<std::string>()));
     return parsed;
 }
 
