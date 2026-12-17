@@ -98,4 +98,23 @@ TEST_CASE(a_file_in_the_way_of_a_folder_is_refused) {
     CHECK(prepare_test::read_bytes(staging.path() / "bin") == "x");
 }
 
+TEST_CASE(a_changed_store_id_replaces_the_old_one) {
+    TempDir staging("identity");
+    PrepareRequest request = prepare_test::request_into(staging.utf8());
+    request.target_dirs = {"", "bin"};
+    // The first file is the longer one, so a write that does not truncate leaves bytes behind.
+    for (const StoreIdentity &identity :
+         {StoreIdentity{"steam", "76561197960265733", std::string("Adeline")},
+          StoreIdentity{"steam", "76561197960265734", std::string("Ada")}}) {
+        request.store_identity = identity;
+        auto result = run_prepare(request, Log());
+        REQUIRE(std::get_if<std::vector<std::string>>(&result) != nullptr);
+    }
+    for (const char *folder : {"steam_settings", "bin/steam_settings"}) {
+        CHECK(prepare_test::read_bytes(staging.path() / folder / "configs.user.ini") ==
+              "[user::general]\naccount_name=Ada\naccount_steamid=76561197960265734\n"
+              "language=english\n");
+    }
+}
+
 TEST_MAIN()
